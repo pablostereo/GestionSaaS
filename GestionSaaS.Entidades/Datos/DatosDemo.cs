@@ -4,9 +4,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GestionSaaS.Entidades.Datos;
 
-/// <summary>Datos de prueba para arrancar el sistema con una base vacía.</summary>
+/// <summary>
+/// Datos de prueba para arrancar el sistema con una base vacía:
+/// administrador + "Comercio Demo" con proveedores, productos y 30 días de historia
+/// (compras, ventas y gastos) para que todas las pantallas y estadísticas tengan datos.
+/// </summary>
 public static class DatosDemo
 {
+    /// <summary>
+    /// Subir este número cuando cambien los datos demo: en SQLite la base se respalda
+    /// y se vuelve a crear al iniciar la Api (igual que cuando cambian las entidades).
+    /// </summary>
+    public const int Version = 2;
+
     /// <param name="hashear">Función que hashea contraseñas (la provee la capa de Negocio).</param>
     public static async Task CargarAsync(AppDbContext db, Func<string, string> hashear)
     {
@@ -23,17 +33,19 @@ public static class DatosDemo
             await db.SaveChangesAsync();
         }
 
-        // --- Cliente demo con productos ---
+        // --- Cliente demo (solo si no existe) ---
         if (await db.Clientes.AnyAsync(c => c.Id == Constantes.ClienteDemoId))
             return;
 
         var id = Constantes.ClienteDemoId;
+        var ahora = DateTime.UtcNow;
 
         db.Clientes.Add(new Cliente
         {
             Id = id,
             NombreComercio = "Comercio Demo",
-            Email = Constantes.ClienteDemoEmail
+            Email = Constantes.ClienteDemoEmail,
+            FechaAlta = ahora.AddDays(-90)
         });
 
         db.Usuarios.Add(new Usuario
@@ -42,18 +54,11 @@ public static class DatosDemo
             Nombre = "Comercio Demo",
             ContrasenaHash = hashear(Constantes.ClienteDemoContrasena),
             Rol = RolUsuario.Cliente,
-            ClienteId = id
+            ClienteId = id,
+            FechaAlta = ahora.AddDays(-90)
         });
 
-        db.Productos.AddRange(
-            new Producto { ClienteId = id, CodigoSku = "000001", Nombre = "Yerba 1kg",       PrecioVenta = 4500, CostoActual = 3200, StockActual = 40, StockMinimo = 10 },
-            new Producto { ClienteId = id, CodigoSku = "000002", Nombre = "Azúcar 1kg",      PrecioVenta = 1500, CostoActual = 1000, StockActual = 8,  StockMinimo = 10 },
-            new Producto { ClienteId = id, CodigoSku = "000003", Nombre = "Gaseosa 2.25L",   PrecioVenta = 2800, CostoActual = 1900, StockActual = 24, StockMinimo = 6 },
-            new Producto { ClienteId = id, CodigoSku = "000004", Nombre = "Lavandina 1L",    PrecioVenta = 1200, CostoActual = 750,  StockActual = 15, StockMinimo = 5 });
-
-        db.Proveedores.AddRange(
-            new Proveedor { ClienteId = id, Nombre = "Distribuidora Norte", Cuit = "30-71234567-8", Telefono = "11 4555-1234" },
-            new Proveedor { ClienteId = id, Nombre = "Mayorista Sur",       Telefono = "11 4777-9876", Email = "ventas@mayoristasur.local" });
+        HistorialDemo.Generar(db, id, ahora);
 
         await db.SaveChangesAsync();
     }

@@ -26,12 +26,17 @@ export function cerrarSesion() {
 }
 
 async function pedir(metodo, url, cuerpo) {
-  const headers = { 'Content-Type': 'application/json' }
+  // FormData (archivos): el navegador arma el Content-Type multipart con su "boundary"
+  const esFormulario = cuerpo instanceof FormData
+  const headers = esFormulario ? {} : { 'Content-Type': 'application/json' }
   if (sesion) headers.Authorization = `Bearer ${sesion.token}`
 
   let res
   try {
-    res = await fetch(`/api${url}`, { method: metodo, headers, body: cuerpo ? JSON.stringify(cuerpo) : undefined })
+    res = await fetch(`/api${url}`, {
+      method: metodo, headers,
+      body: !cuerpo ? undefined : esFormulario ? cuerpo : JSON.stringify(cuerpo)
+    })
   } catch {
     throw new Error('No se pudo conectar con la Api. ¿Está corriendo GestionSaaS.Api?')
   }
@@ -70,6 +75,12 @@ export const api = {
   actualizarProducto: (id, p) => pedir('PUT', `/productos/${id}`, p),
   ajustarStock: (id, a) => pedir('POST', `/productos/${id}/ajuste-stock`, a),
   eliminarProducto: (id) => pedir('DELETE', `/productos/${id}`),
+  subirImagenProducto: (id, imagen) => {
+    const datos = new FormData()
+    datos.append('archivo', imagen, imagen.type === 'image/webp' ? 'foto.webp' : 'foto.jpg')
+    return pedir('POST', `/productos/${id}/imagen`, datos)
+  },
+  quitarImagenProducto: (id) => pedir('DELETE', `/productos/${id}/imagen`),
   ventas: (filtros = {}) => pedir('GET', `/ventas${qs(filtros)}`),
   registrarVenta: (v) => pedir('POST', '/ventas', v),
   proveedores: (filtros = {}) => pedir('GET', `/proveedores${qs(filtros)}`),

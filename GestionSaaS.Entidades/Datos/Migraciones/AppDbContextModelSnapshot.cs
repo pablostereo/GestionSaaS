@@ -214,6 +214,10 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.Property<decimal>("CostoActual")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("ImagenUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(200)

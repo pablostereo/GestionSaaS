@@ -1,15 +1,20 @@
 using GestionSaaS.Entidades;
 using GestionSaaS.Entidades.Comun;
 using GestionSaaS.Entidades.Datos;
+using GestionSaaS.Negocio.Almacenamiento;
 using GestionSaaS.Negocio.Dtos;
 using GestionSaaS.Negocio.Excepciones;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestionSaaS.Negocio.Servicios;
 
-public class ProductoServicio(AppDbContext db, IClienteActual clienteActual)
+public class ProductoServicio(AppDbContext db, IClienteActual clienteActual, IAlmacenamientoImagenes imagenes)
     : ServicioBase(db, clienteActual)
 {
+    /// <summary>Tamaño máximo de la foto de un producto (la vista ya la achica antes de enviarla).</summary>
+    public const int TamanoMaximoImagen = 2 * 1024 * 1024;
+    private const string CarpetaImagenes = "productos";
+
     public async Task<List<ProductoDto>> ListarAsync(string? buscar, bool soloStockBajo, CancellationToken ct = default)
     {
         await ValidarClienteAsync(ct);
@@ -120,6 +125,66 @@ public class ProductoServicio(AppDbContext db, IClienteActual clienteActual)
 
         Db.Productos.Remove(producto);
         await Db.SaveChangesAsync(ct);
+
+        // El archivo se borra recién cuando la base confirmó la baja
+        if (producto.ImagenUrl is not null)
+            await imagenes.EliminarAsync(producto.ImagenUrl, ct);
+    }
+
+    /// <summary>Guarda (o reemplaza) la foto del producto. Acepta JPG, PNG o WebP de hasta 2 MB.</summary>
+    public async Task<ProductoDto> CambiarImagenAsync(int id, Stream? contenido, long largo, CancellationToken ct = default)
+    {
+        await ValidarClienteAsync(ct);
+        var producto = await BuscarAsync(id, ct);
+
+        if (contenido is null || largo == 0)
+            throw new NegocioException("Seleccioná una imagen.");
+        if (largo > TamanoMaximoImagen)
+            throw new NegocioException($"La imagen no puede superar {TamanoMaximoImagen / 1024 / 1024} MB.");
+
+        using var memoria = new MemoryStream((int)largo);
+        await contenido.CopyToAsync(memoria, ct);
+        if (memoria.Length > TamanoMaximoImagen)
+            throw new NegocioException($"La imagen no puede superar {TamanoMaximoImagen / 1024 / 1024} MB.");
+
+        // Se mira el contenido real del archivo, no el nombre ni el Content-Type que manda el navegador
+        var extension = FormatoImagen.Detectar(memoria.GetBuffer().AsSpan(0, (int)memoria.Length))
+            ?? throw new NegocioException("El archivo no es una imagen válida (JPG, PNG o WebP).");
+
+        memoria.Position = 0;
+        var anterior = producto.ImagenUrl;
+        var nueva = await imagenes.GuardarAsync(memoria, extension, CarpetaImagenes, ct);
+
+        producto.ImagenUrl = nueva;
+        try
+        {
+            await Db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await imagenes.EliminarAsync(nueva, CancellationToken.None);   // no dejar el archivo huérfano
+            throw;
+        }
+
+        if (anterior is not null)
+            await imagenes.EliminarAsync(anterior, ct);
+
+        return ADto(producto);
+    }
+
+    /// <summary>Quita la foto del producto y borra el archivo.</summary>
+    public async Task<ProductoDto> QuitarImagenAsync(int id, CancellationToken ct = default)
+    {
+        await ValidarClienteAsync(ct);
+        var producto = await BuscarAsync(id, ct);
+        var anterior = producto.ImagenUrl;
+        if (anterior is null)
+            return ADto(producto);
+
+        producto.ImagenUrl = null;
+        await Db.SaveChangesAsync(ct);
+        await imagenes.EliminarAsync(anterior, ct);
+        return ADto(producto);
     }
 
     // ---------- privados ----------
@@ -157,5 +222,5 @@ public class ProductoServicio(AppDbContext db, IClienteActual clienteActual)
 
     private static ProductoDto ADto(Producto p) =>
         new(p.Id, p.CodigoSku, p.Nombre, p.PrecioVenta, p.CostoActual, p.StockActual, p.StockMinimo,
-            p.StockActual <= p.StockMinimo);
+            p.StockActual <= p.StockMinimo, p.ImagenUrl);
 }

@@ -56,8 +56,8 @@ public static class ConfiguracionDatos
     }
 
     /// <summary>
-    /// SQLite no usa migraciones: si las entidades cambiaron desde que se creó el .db,
-    /// lo mueve a Datos/respaldo/ para que se cree uno nuevo con la estructura actual.
+    /// SQLite no usa migraciones: si las entidades (o la versión de los datos demo) cambiaron
+    /// desde que se creó el .db, lo mueve a Datos/respaldo/ para que se cree uno nuevo.
     /// </summary>
     private static void RespaldarSiCambioLaEstructura(AppDbContext db)
     {
@@ -65,7 +65,7 @@ public static class ConfiguracionDatos
         var archivoFirma = archivo + ".estructura";
         var firmaActual = Convert.ToHexString(
             System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes(db.Database.GenerateCreateScript())));
+                System.Text.Encoding.UTF8.GetBytes(db.Database.GenerateCreateScript() + $"\n-- datos demo v{DatosDemo.Version}")));
 
         if (File.Exists(archivo))
         {

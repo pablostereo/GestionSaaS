@@ -14,6 +14,9 @@ public class ManejoErrores(ILogger<ManejoErrores> logger) : IExceptionHandler
             NoAutorizadoException => (StatusCodes.Status401Unauthorized, ex.Message),
             NoEncontradoException => (StatusCodes.Status404NotFound, ex.Message),
             NegocioException      => (StatusCodes.Status400BadRequest, ex.Message),
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge }
+                                  => (StatusCodes.Status413PayloadTooLarge, "El archivo es demasiado grande."),
+            BadHttpRequestException b => (b.StatusCode, "La solicitud no es válida."),
             _                     => (StatusCodes.Status500InternalServerError, "Error interno del servidor.")
         };
 

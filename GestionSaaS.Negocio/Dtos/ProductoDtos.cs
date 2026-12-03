@@ -17,4 +17,5 @@ public record ProductoDto(
     decimal CostoActual,
     decimal StockActual,
     decimal StockMinimo,
-    bool StockBajo);
+    bool StockBajo,
+    string? ImagenUrl);   // se cambia solo con POST/DELETE /api/productos/{id}/imagen

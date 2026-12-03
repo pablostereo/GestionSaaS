@@ -295,6 +295,21 @@ tbody tr:last-child > td { border-bottom: none; }
 .producto-precio { font-size: 16px; font-weight: 700; color: var(--primario); }
 .producto-stock { font-size: 12px; color: var(--texto-suave); }
 .carrito { position: sticky; top: 20px; }
+
+/* ===================== Fotos de productos ===================== */
+.miniatura {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 8px; overflow: hidden;
+  background: var(--fondo); border: 1px solid var(--borde);
+}
+.miniatura img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.miniatura.sin-foto { color: var(--borde-fuerte); }
+.miniatura-grande { border-radius: 12px; }
+.celda-producto { display: flex; align-items: center; gap: 10px; min-width: 180px; }
+.selector-foto { display: flex; align-items: center; gap: 16px; }
+.selector-foto-texto { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.selector-foto-acciones { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.selector-foto-acciones .btn { display: inline-flex; align-items: center; gap: 6px; }
 .carrito-pie { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--borde); }
 .carrito-total { display: flex; justify-content: space-between; align-items: baseline; }
 .carrito-total strong { font-size: 26px; }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api, MEDIOS_PAGO, numero, pesos } from '../../api.js'
 import { useAvisos } from '../../componentes/Avisos.jsx'
-import { Encabezado, Vacio } from '../../componentes/Comunes.jsx'
+import { Encabezado, Miniatura, Vacio } from '../../componentes/Comunes.jsx'
 import Icono from '../../componentes/Icono.jsx'
 
 export default function NuevaVenta() {
@@ -65,6 +65,7 @@ export default function NuevaVenta() {
               const disponible = p.stockActual - enCarrito(p.id)
               return (
                 <button key={p.id} className="producto-boton" disabled={disponible <= 0} onClick={() => agregar(p)}>
+                  <Miniatura url={p.imagenUrl} tamano={44} />
                   <span className="producto-nombre">{p.nombre}</span>
                   <span className="producto-precio">{pesos(p.precioVenta)}</span>
                   <span className={`producto-stock ${p.stockBajo ? 'texto-rojo' : ''}`}>

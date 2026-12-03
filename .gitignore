@@ -1,5 +1,7 @@
 # Base de pruebas local (SQLite)
 GestionSaaS.Api/Datos/
+# Imágenes subidas en desarrollo (almacenamiento local)
+GestionSaaS.Api/wwwroot/uploads/
 bin/
 obj/
 .vs/

@@ -29,6 +29,10 @@ public class Producto : IEntidadCliente
     [Column(TypeName = "decimal(18,3)")]
     public decimal StockMinimo { get; set; }
 
+    /// <summary>URL pública de la foto (la devuelve IAlmacenamientoImagenes). El archivo no se guarda en la base.</summary>
+    [MaxLength(500)]
+    public string? ImagenUrl { get; set; }
+
     // Concurrencia optimista: evita que dos ventas simultáneas pisen el stock
     [Timestamp]
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();

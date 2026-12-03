@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icono from './Icono.jsx'
 
 /** Tarjeta de indicador (KPI). */
@@ -47,5 +48,18 @@ export function Campo({ etiqueta, ayuda, children }) {
       {children}
       {ayuda && <small>{ayuda}</small>}
     </label>
+  )
+}
+
+/** Foto cuadrada del producto; si no tiene (o no carga) muestra un ícono. */
+export function Miniatura({ url, tamano = 36, className = '' }) {
+  const [fallo, setFallo] = useState(false)
+  const conFoto = url && !fallo
+  return (
+    <span className={`miniatura ${conFoto ? '' : 'sin-foto'} ${className}`} style={{ width: tamano, height: tamano }}>
+      {conFoto
+        ? <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFallo(true)} />
+        : <Icono nombre="imagen" tamano={Math.round(tamano * 0.45)} />}
+    </span>
   )
 }

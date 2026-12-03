@@ -44,9 +44,15 @@ Al arrancar con una base vacía se crean estos usuarios:
 | Rol            | Email                     | Contraseña  | Qué puede hacer                              |
 |----------------|---------------------------|-------------|----------------------------------------------|
 | Administrador  | `admin@gestionsaas.local` | `Admin123!` | ABM de clientes (alta, edición, baja, contraseñas) |
-| Cliente demo   | `demo@gestionsaas.local`  | `Demo123!`  | Productos, ventas y compras de su comercio (4 productos de ejemplo) |
+| Cliente demo   | `demo@gestionsaas.local`  | `Demo123!`  | Productos, ventas, compras, gastos y estadísticas de su comercio |
 
 La pantalla de login tiene botones para completar estos usuarios.
+
+El **Comercio Demo** arranca con 30 días de historia simulada (`Datos/HistorialDemo.cs`), relativa a la fecha del día:
+4 proveedores (1 inactivo), 10 productos (3 con stock bajo y 2 sin ventas en el período), 6 compras con costos en alza,
+~50 ventas repartidas por día y horario (con su costo congelado de cada momento) y 12 gastos del mes actual.
+
+Para volver a generarla: subir `DatosDemo.Version` (la Api respalda el `.db` y lo recrea al iniciar) o borrar `Datos/gestionsaas.db`.
 
 ## Circuitos del cliente
 
@@ -61,6 +67,14 @@ Cada línea de venta guarda el **precio y el costo del producto al momento de ve
 Si después cambia el costo (por una compra o una edición), las ventas viejas y sus estadísticas no se alteran.
 
 El SKU de los productos lo asigna el sistema: es correlativo por cliente (`000001`, `000002`…) y no se edita.
+
+### Fotos de productos
+
+- En la base solo se guarda la URL (`Productos.ImagenUrl`), nunca el archivo.
+- La vista achica la foto a 500×500 px en WebP (o JPEG si el navegador no soporta WebP) antes de subirla.
+- `POST /api/productos/{id}/imagen` (multipart, campo `archivo`) sube o reemplaza la foto y `DELETE /api/productos/{id}/imagen` la quita. La Api acepta JPG, PNG o WebP de hasta 2 MB y reconoce el formato por el contenido, no por el nombre.
+- Al reemplazar o quitar la foto, o al eliminar el producto, se borra el archivo anterior.
+- **Almacenamiento:** se define con la interfaz `IAlmacenamientoImagenes` (Negocio). Hoy se usa `AlmacenamientoLocalImagenes` (Api), que guarda en `GestionSaaS.Api/wwwroot/uploads/productos/{guid}.ext` y la Api lo publica en `/uploads/...`. Para producción (Cloudflare R2, S3) se escribe otra implementación y se cambia una línea en `Program.cs`.
 Dos clientes distintos pueden tener el mismo número, pero dentro de un cliente nunca se repite.
 
 ## Seguridad

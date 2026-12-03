@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, numero, pesos } from '../../api.js'
 import { useAvisos } from '../../componentes/Avisos.jsx'
-import { Campo, Cargando, Encabezado, Etiqueta, Vacio } from '../../componentes/Comunes.jsx'
+import { Campo, Cargando, Encabezado, Etiqueta, Miniatura, Vacio } from '../../componentes/Comunes.jsx'
 import Icono from '../../componentes/Icono.jsx'
 import Modal from '../../componentes/Modal.jsx'
+import { prepararImagen, TIPOS_IMAGEN } from '../../imagenes.js'
 
 export default function Productos() {
   const avisar = useAvisos()
@@ -25,7 +26,7 @@ export default function Productos() {
     catch (e) { avisar(e.message, 'error') }
   }
 
-  const listo = (msg) => { avisar(msg); setEditando(null); setAjustando(null); cargar() }
+  const listo = (msg, tipo) => { avisar(msg, tipo); setEditando(null); setAjustando(null); cargar() }
 
   return (
     <>
@@ -60,7 +61,12 @@ export default function Productos() {
                   return (
                     <tr key={p.id}>
                       <td><code>{p.codigoSku}</code></td>
-                      <td className="celda-principal">{p.nombre}</td>
+                      <td>
+                        <div className="celda-producto">
+                          <Miniatura url={p.imagenUrl} />
+                          <span className="celda-principal">{p.nombre}</span>
+                        </div>
+                      </td>
                       <td className="num">{pesos(p.precioVenta)}</td>
                       <td className="num">{pesos(p.costoActual)}</td>
                       <td className="num">{margen == null ? '—' : `${margen.toFixed(0)}%`}</td>
@@ -99,26 +105,74 @@ function FormularioProducto({ producto, onCerrar, onGuardado }) {
     stockMinimo: producto.stockMinimo ?? '', stockInicial: ''
   })
   const [error, setError] = useState('')
+  const [guardando, setGuardando] = useState(false)
   const cambiar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
+
+  // Foto: se elige y se previsualiza acá; recién se sube al guardar
+  const selectorArchivo = useRef(null)
+  const [foto, setFoto] = useState({ archivo: null, vista: producto.imagenUrl ?? null, quitar: false })
+  const [procesando, setProcesando] = useState(false)
+
+  // Libera la URL temporal de la vista previa al cambiarla o al cerrar el formulario
+  useEffect(() => () => { if (foto.archivo) URL.revokeObjectURL(foto.vista) }, [foto])
+
+  const elegirFoto = async (e) => {
+    const archivo = e.target.files?.[0]
+    e.target.value = ''   // permite volver a elegir el mismo archivo
+    if (!archivo) return
+    setError('')
+    setProcesando(true)
+    try {
+      const blob = await prepararImagen(archivo)
+      setFoto({ archivo: blob, vista: URL.createObjectURL(blob), quitar: false })
+    } catch (err) { setError(err.message) } finally { setProcesando(false) }
+  }
+
+  const quitarFoto = () => setFoto({ archivo: null, vista: null, quitar: !!producto.imagenUrl })
 
   const guardar = async (e) => {
     e.preventDefault()
     setError('')
+    setGuardando(true)
     const datos = {
       nombre: form.nombre,
       precioVenta: +form.precioVenta, costoActual: +form.costoActual,
       stockMinimo: +form.stockMinimo, stockInicial: +form.stockInicial || 0
     }
+    let guardado
     try {
-      const guardado = esNuevo ? await api.crearProducto(datos) : await api.actualizarProducto(producto.id, datos)
-      onGuardado(esNuevo ? `Producto creado con SKU ${guardado.codigoSku}` : 'Producto actualizado')
-    } catch (err) { setError(err.message) }
+      guardado = esNuevo ? await api.crearProducto(datos) : await api.actualizarProducto(producto.id, datos)
+    } catch (err) { setError(err.message); setGuardando(false); return }
+
+    const mensaje = esNuevo ? `Producto creado con SKU ${guardado.codigoSku}` : 'Producto actualizado'
+    try {
+      if (foto.archivo) await api.subirImagenProducto(guardado.id, foto.archivo)
+      else if (foto.quitar) await api.quitarImagenProducto(guardado.id)
+      onGuardado(mensaje)
+    } catch (err) {
+      // Los datos ya se guardaron: se avisa solo el problema con la foto
+      onGuardado(`${mensaje}, pero la foto no se pudo guardar: ${err.message}`, 'error')
+    }
   }
 
   return (
     <Modal titulo={esNuevo ? 'Nuevo producto' : `Editar ${producto.nombre}`} onCerrar={onCerrar} ancho={560}>
       <form onSubmit={guardar} className="formulario">
         {error && <div className="alerta alerta-error">{error}</div>}
+        <div className="selector-foto">
+          <Miniatura url={foto.vista} tamano={88} className="miniatura-grande" />
+          <div className="selector-foto-texto">
+            <div className="selector-foto-acciones">
+              <button type="button" className="btn btn-secundario btn-chico" disabled={procesando}
+                      onClick={() => selectorArchivo.current.click()}>
+                <Icono nombre="imagen" tamano={16} /> {procesando ? 'Procesando…' : foto.vista ? 'Cambiar foto' : 'Elegir foto'}
+              </button>
+              {foto.vista && <button type="button" className="btn-enlace texto-rojo" onClick={quitarFoto}>Quitar</button>}
+            </div>
+            <small className="texto-suave">JPG, PNG o WebP. Se achica a 500×500 px antes de subirla.</small>
+            <input ref={selectorArchivo} type="file" accept={TIPOS_IMAGEN.join(',')} hidden onChange={elegirFoto} />
+          </div>
+        </div>
         <div className="grilla-2">
           <Campo etiqueta="SKU" ayuda={esNuevo ? 'Se asigna automáticamente al guardar.' : 'Asignado por el sistema.'}>
             <input value={esNuevo ? 'Automático' : producto.codigoSku} disabled />
@@ -135,7 +189,7 @@ function FormularioProducto({ producto, onCerrar, onGuardado }) {
         </div>
         <div className="modal-pie">
           <button type="button" className="btn btn-secundario" onClick={onCerrar}>Cancelar</button>
-          <button className="btn btn-primario">Guardar</button>
+          <button className="btn btn-primario" disabled={guardando || procesando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
         </div>
       </form>
     </Modal>

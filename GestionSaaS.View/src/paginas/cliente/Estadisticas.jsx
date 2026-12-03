@@ -92,7 +92,7 @@ export default function Estadisticas({ irA }) {
                 </section>
                 <section className="tarjeta">
                   <h3>Por horario <span className="texto-suave">(franjas de 2 horas)</span></h3>
-                  <GraficoVentas filas={datos.porFranjaHoraria} metrica={metrica} etiqueta={(f) => f.etiqueta} etiquetaCorta={(f) => String(f.horaDesde).padStart(2, '0')} clave={(f) => f.horaDesde} densa />
+                  <GraficoVentas filas={acotarFranjas(datos.porFranjaHoraria)} metrica={metrica} etiqueta={(f) => f.etiqueta} etiquetaCorta={(f) => String(f.horaDesde).padStart(2, '0')} clave={(f) => f.horaDesde} densa />
                 </section>
               </div>
 
@@ -161,6 +161,22 @@ function Balance({ balance: b }) {
       </p>
     </>
   )
+}
+
+// Horario comercial que siempre se muestra, aunque no haya ventas en sus extremos
+const HORA_APERTURA = 8
+const HORA_CIERRE = 22
+
+/**
+ * Recorta las franjas de madrugada sin ventas: va desde la primera franja con ventas
+ * (o la apertura, si es anterior) hasta la última con ventas (o el cierre, si es posterior).
+ * Las franjas vacías del medio se mantienen para no deformar el eje de tiempo.
+ */
+function acotarFranjas(franjas) {
+  const conVentas = franjas.filter((f) => f.cantidad > 0)
+  const desde = Math.min(HORA_APERTURA, ...conVentas.map((f) => f.horaDesde))
+  const hasta = Math.max(HORA_CIERRE, ...conVentas.map((f) => f.horaHasta))
+  return franjas.filter((f) => f.horaDesde >= desde && f.horaHasta <= hasta)
 }
 
 function GraficoVentas({ filas, metrica, etiqueta, etiquetaCorta, clave, densa }) {

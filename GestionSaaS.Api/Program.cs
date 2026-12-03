@@ -3,8 +3,10 @@ using System.Text.Json.Serialization;
 using GestionSaaS.Api.Infraestructura;
 using GestionSaaS.Entidades.Comun;
 using GestionSaaS.Negocio;
+using GestionSaaS.Negocio.Almacenamiento;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -71,6 +73,9 @@ builder.Services.AddNegocio(
     builder.Configuration.GetConnectionString(proveedor.ToString()),
     builder.Environment.ContentRootPath);
 
+// --- Imágenes: hoy en disco (wwwroot/uploads). Para producción, registrar acá la implementación de R2 / S3 ---
+builder.Services.AddSingleton<IAlmacenamientoImagenes, AlmacenamientoLocalImagenes>();
+
 var app = builder.Build();
 
 // Crea la base y carga admin + cliente demo
@@ -83,6 +88,21 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+// Imágenes subidas: públicas (como en un CDN), con nombre GUID que no se puede adivinar.
+// Como el nombre nunca se reutiliza, el navegador las puede guardar en caché para siempre.
+var carpetaUploads = AlmacenamientoLocalImagenes.CarpetaFisica(app.Environment);
+Directory.CreateDirectory(carpetaUploads);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(carpetaUploads),
+    RequestPath = AlmacenamientoLocalImagenes.RutaPublica,
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+    }
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
