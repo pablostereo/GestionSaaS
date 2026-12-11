@@ -53,6 +53,7 @@ public static class ConfiguracionDatos
         }
 
         await DatosDemo.CargarAsync(db, hashear);
+        await ConceptosRetencionIniciales.CompletarAsync(db);   // comercios creados antes del módulo
     }
 
     /// <summary>

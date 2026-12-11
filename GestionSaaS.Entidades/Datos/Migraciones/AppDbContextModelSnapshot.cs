@@ -22,6 +22,50 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("GestionSaaS.Entidades.AcumuladoRetencionMensual", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("BaseAcumulada")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ConceptoRetencionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Periodo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("RetenidoAcumulado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptoRetencionId");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("ClienteId", "ProveedorId", "ConceptoRetencionId", "Periodo")
+                        .IsUnique();
+
+                    b.ToTable("AcumuladosRetencion", (string)null);
+                });
+
             modelBuilder.Entity("GestionSaaS.Entidades.Cliente", b =>
                 {
                     b.Property<Guid>("Id")
@@ -30,6 +74,15 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
 
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
+
+                    b.Property<string>("CondicionIva")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Cuit")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -43,6 +96,10 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("RazonSocial")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.HasKey("Id");
 
@@ -87,6 +144,231 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.HasIndex("ClienteId", "Fecha");
 
                     b.ToTable("Compras", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("CompraId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ConceptoGananciasId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Exento")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaContable")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaEmision")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaVencimiento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Letra")
+                        .IsRequired()
+                        .HasMaxLength(1)
+                        .HasColumnType("nvarchar(1)");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("NetoGravado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("NoGravado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<long>("Numero")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PuntoVenta")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Saldo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalIva")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalTributos")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompraId")
+                        .IsUnique()
+                        .HasFilter("[CompraId] IS NOT NULL");
+
+                    b.HasIndex("ConceptoGananciasId");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("ClienteId", "FechaContable");
+
+                    b.HasIndex("ClienteId", "ProveedorId", "FechaEmision");
+
+                    b.HasIndex("ClienteId", "ProveedorId", "Tipo", "Letra", "PuntoVenta", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("ComprobantesProveedor", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedorIva", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Alicuota")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("BaseImponible")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ComprobanteProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprobanteProveedorId");
+
+                    b.ToTable("ComprobantesProveedorIva", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedorTributo", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Alicuota")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<decimal>("BaseImponible")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ComprobanteProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Jurisdiccion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComprobanteProveedorId");
+
+                    b.ToTable("ComprobantesProveedorTributo", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ConceptoRetencion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<decimal>("AlicuotaInscripto")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<decimal>("AlicuotaNoInscripto")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Descripcion")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Impuesto")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Jurisdiccion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("MinimoNoSujeto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MinimoRetencion")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("UsaEscala")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId", "Impuesto", "Codigo", "Jurisdiccion")
+                        .IsUnique();
+
+                    b.ToTable("ConceptosRetencion", (string)null);
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.DetalleCompra", b =>
@@ -156,6 +438,77 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.ToTable("DetallesVenta", (string)null);
                 });
 
+            modelBuilder.Entity("GestionSaaS.Entidades.EscalaRetencion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConceptoRetencionId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Desde")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("Hasta")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("ImporteFijo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Porcentaje")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptoRetencionId");
+
+                    b.ToTable("EscalasRetencion", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ExclusionRetencion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Impuesto")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NumeroCertificado")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Porcentaje")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("VigenciaDesde")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("VigenciaHasta")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("ClienteId", "ProveedorId", "Impuesto", "VigenciaDesde");
+
+                    b.ToTable("ExclusionesRetencion", (string)null);
+                });
+
             modelBuilder.Entity("GestionSaaS.Entidades.Gasto", b =>
                 {
                     b.Property<int>("Id")
@@ -193,6 +546,206 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.HasIndex("ClienteId", "Fecha");
 
                     b.ToTable("Gastos", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ImputacionProveedor", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ComprobanteCreditoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ComprobanteDebitoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("OrdenPagoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClienteId");
+
+                    b.HasIndex("ComprobanteCreditoId");
+
+                    b.HasIndex("ComprobanteDebitoId");
+
+                    b.HasIndex("OrdenPagoId");
+
+                    b.ToTable("ImputacionesProveedor", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ImputacionesProveedor_UnCredito", "(OrdenPagoId IS NOT NULL AND ComprobanteCreditoId IS NULL) OR (OrdenPagoId IS NULL AND ComprobanteCreditoId IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPago", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("Saldo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalMedios")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TotalRetenciones")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("ClienteId", "Fecha");
+
+                    b.HasIndex("ClienteId", "Numero")
+                        .IsUnique();
+
+                    b.HasIndex("ClienteId", "ProveedorId", "Fecha");
+
+                    b.ToTable("OrdenesPago", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPagoMedio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Banco")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("FechaEmisionCheque")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaPagoCheque")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Medio")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("NumeroCheque")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("OrdenPagoId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrdenPagoId");
+
+                    b.ToTable("OrdenesPagoMedios", (string)null);
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPagoRetencion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Alicuota")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<decimal>("BaseAcumuladaAnterior")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("BasePago")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("ClienteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ConceptoRetencionId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Importe")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("MinimoNoSujeto")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("NumeroCertificado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrdenPagoId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PorcentajeExclusion")
+                        .HasColumnType("decimal(9,4)");
+
+                    b.Property<decimal>("RetenidoAnterior")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConceptoRetencionId");
+
+                    b.HasIndex("OrdenPagoId");
+
+                    b.HasIndex("ClienteId", "NumeroCertificado")
+                        .IsUnique()
+                        .HasFilter("[NumeroCertificado] IS NOT NULL");
+
+                    b.ToTable("OrdenesPagoRetenciones", (string)null);
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.Producto", b =>
@@ -262,24 +815,45 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.Property<Guid>("ClienteId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ConceptoGananciasId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CondicionIva")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<string>("Cuit")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("Domicilio")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("InscriptoGanancias")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("RazonSocial")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("Telefono")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ConceptoGananciasId");
 
                     b.HasIndex("ClienteId", "Nombre")
                         .IsUnique();
@@ -366,6 +940,31 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.ToTable("Ventas", (string)null);
                 });
 
+            modelBuilder.Entity("GestionSaaS.Entidades.AcumuladoRetencionMensual", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.ConceptoRetencion", "Concepto")
+                        .WithMany()
+                        .HasForeignKey("ConceptoRetencionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Concepto");
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("GestionSaaS.Entidades.Compra", b =>
                 {
                     b.HasOne("GestionSaaS.Entidades.Cliente", "Cliente")
@@ -383,6 +982,68 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.Navigation("Cliente");
 
                     b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedor", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.Compra", "Compra")
+                        .WithOne("Factura")
+                        .HasForeignKey("GestionSaaS.Entidades.ComprobanteProveedor", "CompraId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GestionSaaS.Entidades.ConceptoRetencion", "ConceptoGanancias")
+                        .WithMany()
+                        .HasForeignKey("ConceptoGananciasId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GestionSaaS.Entidades.Proveedor", "Proveedor")
+                        .WithMany("Comprobantes")
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Compra");
+
+                    b.Navigation("ConceptoGanancias");
+
+                    b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedorIva", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.ComprobanteProveedor", "Comprobante")
+                        .WithMany("Alicuotas")
+                        .HasForeignKey("ComprobanteProveedorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Comprobante");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedorTributo", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.ComprobanteProveedor", "Comprobante")
+                        .WithMany("Tributos")
+                        .HasForeignKey("ComprobanteProveedorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Comprobante");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ConceptoRetencion", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.DetalleCompra", b =>
@@ -423,6 +1084,34 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                     b.Navigation("Venta");
                 });
 
+            modelBuilder.Entity("GestionSaaS.Entidades.EscalaRetencion", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.ConceptoRetencion", "Concepto")
+                        .WithMany("Escala")
+                        .HasForeignKey("ConceptoRetencionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concepto");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ExclusionRetencion", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.Proveedor", "Proveedor")
+                        .WithMany("Exclusiones")
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+                });
+
             modelBuilder.Entity("GestionSaaS.Entidades.Gasto", b =>
                 {
                     b.HasOne("GestionSaaS.Entidades.Cliente", "Cliente")
@@ -432,6 +1121,90 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                         .IsRequired();
 
                     b.Navigation("Cliente");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ImputacionProveedor", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.ComprobanteProveedor", "ComprobanteCredito")
+                        .WithMany("ImputacionesAplicadas")
+                        .HasForeignKey("ComprobanteCreditoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GestionSaaS.Entidades.ComprobanteProveedor", "ComprobanteDebito")
+                        .WithMany("ImputacionesRecibidas")
+                        .HasForeignKey("ComprobanteDebitoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.OrdenPago", "OrdenPago")
+                        .WithMany("Imputaciones")
+                        .HasForeignKey("OrdenPagoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ComprobanteCredito");
+
+                    b.Navigation("ComprobanteDebito");
+
+                    b.Navigation("OrdenPago");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPago", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.Proveedor", "Proveedor")
+                        .WithMany("OrdenesPago")
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPagoMedio", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.OrdenPago", "OrdenPago")
+                        .WithMany("Medios")
+                        .HasForeignKey("OrdenPagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OrdenPago");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPagoRetencion", b =>
+                {
+                    b.HasOne("GestionSaaS.Entidades.Cliente", null)
+                        .WithMany()
+                        .HasForeignKey("ClienteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.ConceptoRetencion", "Concepto")
+                        .WithMany()
+                        .HasForeignKey("ConceptoRetencionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GestionSaaS.Entidades.OrdenPago", "OrdenPago")
+                        .WithMany("Retenciones")
+                        .HasForeignKey("OrdenPagoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Concepto");
+
+                    b.Navigation("OrdenPago");
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.Producto", b =>
@@ -453,7 +1226,14 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("GestionSaaS.Entidades.ConceptoRetencion", "ConceptoGanancias")
+                        .WithMany()
+                        .HasForeignKey("ConceptoGananciasId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Cliente");
+
+                    b.Navigation("ConceptoGanancias");
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.Usuario", b =>
@@ -495,6 +1275,33 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
             modelBuilder.Entity("GestionSaaS.Entidades.Compra", b =>
                 {
                     b.Navigation("Detalles");
+
+                    b.Navigation("Factura");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ComprobanteProveedor", b =>
+                {
+                    b.Navigation("Alicuotas");
+
+                    b.Navigation("ImputacionesAplicadas");
+
+                    b.Navigation("ImputacionesRecibidas");
+
+                    b.Navigation("Tributos");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.ConceptoRetencion", b =>
+                {
+                    b.Navigation("Escala");
+                });
+
+            modelBuilder.Entity("GestionSaaS.Entidades.OrdenPago", b =>
+                {
+                    b.Navigation("Imputaciones");
+
+                    b.Navigation("Medios");
+
+                    b.Navigation("Retenciones");
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.Producto", b =>
@@ -507,6 +1314,12 @@ namespace GestionSaaS.Entidades.Datos.Migraciones
             modelBuilder.Entity("GestionSaaS.Entidades.Proveedor", b =>
                 {
                     b.Navigation("Compras");
+
+                    b.Navigation("Comprobantes");
+
+                    b.Navigation("Exclusiones");
+
+                    b.Navigation("OrdenesPago");
                 });
 
             modelBuilder.Entity("GestionSaaS.Entidades.Venta", b =>

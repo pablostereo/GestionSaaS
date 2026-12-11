@@ -41,6 +41,7 @@ public class ClienteServicio(AppDbContext db)
         });
 
         db.Clientes.Add(cliente);
+        db.ConceptosRetencion.AddRange(ConceptosRetencionIniciales.Crear(cliente.Id));   // editables después
         await db.SaveChangesAsync(ct);
         return await ObtenerAsync(cliente.Id, ct);
     }
@@ -60,6 +61,16 @@ public class ClienteServicio(AppDbContext db)
 
         cliente.NombreComercio = nombre;
         cliente.Email = email;
+
+        if (dto.CondicionIva is CondicionIva condicion)
+        {
+            if (!Enum.IsDefined(condicion)) throw new NegocioException("Condición de IVA inválida.");
+            cliente.CondicionIva = condicion;
+        }
+        if (dto.Cuit?.Trim().Length > 20) throw new NegocioException("El CUIT no puede superar 20 caracteres.");
+        if (dto.RazonSocial?.Trim().Length > 200) throw new NegocioException("La razón social no puede superar 200 caracteres.");
+        if (dto.Cuit is not null) cliente.Cuit = string.IsNullOrWhiteSpace(dto.Cuit) ? null : dto.Cuit.Trim();
+        if (dto.RazonSocial is not null) cliente.RazonSocial = string.IsNullOrWhiteSpace(dto.RazonSocial) ? null : dto.RazonSocial.Trim();
 
         await db.SaveChangesAsync(ct);
         return await ObtenerAsync(id, ct);
@@ -142,6 +153,7 @@ public class ClienteServicio(AppDbContext db)
             ingresos.GetValueOrDefault(c.Id),
             productos.GetValueOrDefault(c.Id),
             ventas.TryGetValue(c.Id, out var v) ? v.Cantidad : 0,
-            ventas.TryGetValue(c.Id, out var v2) ? v2.Total : 0)).ToList();
+            ventas.TryGetValue(c.Id, out var v2) ? v2.Total : 0,
+            c.CondicionIva, c.Cuit, c.RazonSocial)).ToList();
     }
 }

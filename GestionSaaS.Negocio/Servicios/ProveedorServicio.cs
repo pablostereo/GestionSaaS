@@ -1,6 +1,7 @@
 using GestionSaaS.Entidades;
 using GestionSaaS.Entidades.Comun;
 using GestionSaaS.Entidades.Datos;
+using GestionSaaS.Entidades.Enums;
 using GestionSaaS.Negocio.Dtos;
 using GestionSaaS.Negocio.Excepciones;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +40,7 @@ public class ProveedorServicio(AppDbContext db, IClienteActual clienteActual)
 
         var proveedor = new Proveedor();
         Copiar(dto, proveedor);
+        await CopiarFiscalAsync(dto, proveedor, ct);
 
         Db.Proveedores.Add(proveedor);
         await Db.SaveChangesAsync(ct);
@@ -52,6 +54,7 @@ public class ProveedorServicio(AppDbContext db, IClienteActual clienteActual)
 
         var proveedor = await BuscarAsync(id, ct);
         Copiar(dto, proveedor);
+        await CopiarFiscalAsync(dto, proveedor, ct);
 
         await Db.SaveChangesAsync(ct);
         return await ObtenerAsync(id, ct);
@@ -108,11 +111,35 @@ public class ProveedorServicio(AppDbContext db, IClienteActual clienteActual)
         p.Email = Limpiar(dto.Email);
     }
 
+    private async Task CopiarFiscalAsync(ProveedorGuardarDto dto, Proveedor p, CancellationToken ct)
+    {
+        if (dto.RazonSocial?.Trim().Length > 200) throw new NegocioException("La razón social no puede superar 200 caracteres.");
+        if (dto.Domicilio?.Trim().Length > 300) throw new NegocioException("El domicilio no puede superar 300 caracteres.");
+        if (dto.RazonSocial is not null) p.RazonSocial = Limpiar(dto.RazonSocial);
+        if (dto.Domicilio is not null) p.Domicilio = Limpiar(dto.Domicilio);
+        if (dto.CondicionIva is CondicionIva condicion)
+        {
+            if (!Enum.IsDefined(condicion)) throw new NegocioException("Condición de IVA inválida.");
+            p.CondicionIva = condicion;
+        }
+        if (dto.InscriptoGanancias is bool inscripto) p.InscriptoGanancias = inscripto;
+
+        if (dto.ConceptoGananciasId == 0)
+            p.ConceptoGananciasId = null;
+        else if (dto.ConceptoGananciasId is int idConcepto)
+        {
+            var valido = await Db.ConceptosRetencion.AnyAsync(c => c.Id == idConcepto && c.Impuesto == ImpuestoRetencion.Ganancias && c.Activo, ct);
+            if (!valido) throw new NegocioException("El concepto elegido no es un concepto de Ganancias activo.");
+            p.ConceptoGananciasId = idConcepto;
+        }
+    }
+
     private static string? Limpiar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
 
     private static ProveedorDto ADto(Proveedor p, Dictionary<int, Resumen> resumen)
     {
         var r = resumen.GetValueOrDefault(p.Id);
-        return new(p.Id, p.Nombre, p.Cuit, p.Telefono, p.Email, p.Activo, r?.Cantidad ?? 0, r?.Total ?? 0, r?.Ultima);
+        return new(p.Id, p.Nombre, p.Cuit, p.Telefono, p.Email, p.Activo, r?.Cantidad ?? 0, r?.Total ?? 0, r?.Ultima,
+                   p.RazonSocial, p.Domicilio, p.CondicionIva, p.InscriptoGanancias, p.ConceptoGananciasId);
     }
 }

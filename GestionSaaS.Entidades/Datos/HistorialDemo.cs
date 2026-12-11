@@ -40,7 +40,7 @@ internal static class HistorialDemo
         new("Pilas AA x4",            3500, 2400, 12,  4, 0.0)
     ];
 
-    public static void Generar(AppDbContext db, Guid clienteId, DateTime ahoraUtc)
+    public static void Generar(AppDbContext db, Guid clienteId, DateTime ahoraUtc, List<ConceptoRetencion> conceptos)
     {
         var azar = new Random(20261113);
         var offset = TimeSpan.FromMinutes(Constantes.UtcOffsetMinutosPorDefecto);
@@ -48,11 +48,20 @@ internal static class HistorialDemo
         DateTime AUtc(DateTime local) => DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
 
         // ---------- Proveedores ----------
-        var norte = new Proveedor { ClienteId = clienteId, Nombre = "Distribuidora Norte", Cuit = "30-71234567-8", Telefono = "11 4555-1234", Email = "pedidos@distnorte.local" };
-        var sur = new Proveedor { ClienteId = clienteId, Nombre = "Mayorista Sur", Cuit = "30-70987654-3", Telefono = "11 4777-9876", Email = "ventas@mayoristasur.local" };
-        var centro = new Proveedor { ClienteId = clienteId, Nombre = "Insumos del Centro", Cuit = "30-71555444-2", Telefono = "11 4321-5678" };
-        var oeste = new Proveedor { ClienteId = clienteId, Nombre = "Almacén Mayorista Oeste", Cuit = "30-69888777-1", Telefono = "11 4600-1100", Activo = false };
-        db.Proveedores.AddRange(norte, sur, centro, oeste);
+        var bienes = conceptos.Single(c => c.Codigo == ConceptosRetencionIniciales.CodigoBienesMuebles);
+        var servicios = conceptos.Single(c => c.Codigo == ConceptosRetencionIniciales.CodigoServicios);
+
+        var norte = new Proveedor { ClienteId = clienteId, Nombre = "Distribuidora Norte", Cuit = "30-71234567-8", Telefono = "11 4555-1234", Email = "pedidos@distnorte.local",
+                                    RazonSocial = "Distribuidora Norte S.A.", Domicilio = "Av. Rivadavia 1200, CABA", ConceptoGanancias = bienes };
+        var sur = new Proveedor { ClienteId = clienteId, Nombre = "Mayorista Sur", Cuit = "30-70987654-3", Telefono = "11 4777-9876", Email = "ventas@mayoristasur.local",
+                                  RazonSocial = "Mayorista Sur S.R.L.", ConceptoGanancias = bienes };
+        var centro = new Proveedor { ClienteId = clienteId, Nombre = "Insumos del Centro", Cuit = "20-27555444-2", Telefono = "11 4321-5678",
+                                     CondicionIva = CondicionIva.Monotributo, ConceptoGanancias = bienes };
+        var oeste = new Proveedor { ClienteId = clienteId, Nombre = "Almacén Mayorista Oeste", Cuit = "30-69888777-1", Telefono = "11 4600-1100", Activo = false,
+                                    ConceptoGanancias = bienes };
+        var fletes = new Proveedor { ClienteId = clienteId, Nombre = "Transportes Rápidos", Cuit = "30-71666333-9", Telefono = "11 4890-2200",
+                                     RazonSocial = "Transportes Rápidos S.A.", ConceptoGanancias = servicios };
+        db.Proveedores.AddRange(norte, sur, centro, oeste, fletes);
 
         // ---------- Productos (estado al inicio del período) ----------
         var productos = Catalogo.Select((c, i) => new Producto
@@ -75,16 +84,18 @@ internal static class HistorialDemo
         eventos.Add((hoyLocal.AddDays(-47).AddHours(17.5), () => RegistrarVenta(db, clienteId, AUtc(hoyLocal.AddDays(-47).AddHours(17.5)),
             MedioPago.Efectivo, [(P("Pilas AA x4"), 2)])));
 
-        // Compras: reponen stock y el costo sube entre 2% y 8% (inflación del proveedor)
-        var compras = new (int Dia, double Hora, Proveedor Proveedor, string Comprobante, (string Producto, decimal Cantidad)[] Items)[]
+        // Compras: reponen stock y el costo sube entre 2% y 8% (inflación del proveedor).
+        // Remito = Compra.NumeroComprobante; Factura = comprobante de proveedor vinculado (null = todavía sin facturar)
+        var compras = new (int Dia, double Hora, Proveedor Proveedor, string Remito, string? Factura, (string Producto, decimal Cantidad)[] Items)[]
         {
-            (-28, 9.5,  norte,  "A-0003-00012841", [("Yerba 1kg", 24), ("Azúcar 1kg", 20), ("Fideos 500g", 24)]),
-            (-23, 10,   sur,    "A-0011-00004512", [("Gaseosa 2.25L", 24), ("Galletitas 300g", 30), ("Lavandina 1L", 12)]),
-            (-17, 9,    centro, "B-0002-00000877", [("Arroz 1kg", 15), ("Café molido 250g", 8), ("Fideos 500g", 20)]),
-            (-12, 11,   norte,  "A-0003-00013102", [("Yerba 1kg", 24), ("Azúcar 1kg", 10), ("Galletitas 300g", 20)]),
-            (-7,  9.5,  sur,    "A-0011-00004790", [("Gaseosa 2.25L", 24), ("Lavandina 1L", 10), ("Arroz 1kg", 10)]),
-            (-3,  10.5, norte,  "A-0003-00013350", [("Yerba 1kg", 18), ("Fideos 500g", 12), ("Galletitas 300g", 15)])
+            (-28, 9.5,  norte,  "R-0003-00008120", "A-0003-00012841", [("Yerba 1kg", 24), ("Azúcar 1kg", 20), ("Fideos 500g", 24)]),
+            (-23, 10,   sur,    "R-0011-00002277", "A-0011-00004512", [("Gaseosa 2.25L", 24), ("Galletitas 300g", 30), ("Lavandina 1L", 12)]),
+            (-17, 9,    centro, "R-0002-00000415", "C-0002-00000877", [("Arroz 1kg", 15), ("Café molido 250g", 8), ("Fideos 500g", 20)]),
+            (-12, 11,   norte,  "R-0003-00008377", "A-0003-00013102", [("Yerba 1kg", 24), ("Azúcar 1kg", 10), ("Galletitas 300g", 20)]),
+            (-7,  9.5,  sur,    "R-0011-00002390", "A-0011-00004790", [("Gaseosa 2.25L", 24), ("Lavandina 1L", 10), ("Arroz 1kg", 10)]),
+            (-3,  10.5, norte,  "R-0003-00008611", null,              [("Yerba 1kg", 18), ("Fideos 500g", 12), ("Galletitas 300g", 15)])
         };
+        var facturasDeCompras = new Dictionary<int, ComprobanteProveedor>();   // día → factura
         foreach (var c in compras)
         {
             var local = hoyLocal.AddDays(c.Dia).AddHours(c.Hora);
@@ -95,7 +106,7 @@ internal static class HistorialDemo
                     ClienteId = clienteId,
                     Proveedor = c.Proveedor,
                     Fecha = AUtc(local),
-                    NumeroComprobante = c.Comprobante
+                    NumeroComprobante = c.Remito
                 };
                 foreach (var (nombre, cantidad) in c.Items)
                 {
@@ -113,6 +124,9 @@ internal static class HistorialDemo
                 }
                 compra.MontoTotal = compra.Detalles.Sum(d => d.Subtotal);
                 db.Compras.Add(compra);
+
+                if (c.Factura is not null)
+                    facturasDeCompras[c.Dia] = CuentaCorrienteDemo.FacturarCompra(db, compra, c.Factura, local, AUtc);
             }));
         }
 
@@ -158,6 +172,9 @@ internal static class HistorialDemo
 
         foreach (var evento in eventos.OrderBy(e => e.Local))
             evento.Aplicar();
+
+        // ---------- Cuenta corriente: ajustes, notas de crédito y órdenes de pago ----------
+        CuentaCorrienteDemo.Generar(db, clienteId, hoyLocal, AUtc, norte, sur, centro, fletes, facturasDeCompras);
 
         // ---------- Gastos operativos del mes actual ----------
         var inicioMes = new DateTime(hoyLocal.Year, hoyLocal.Month, 1);

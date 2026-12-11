@@ -1,6 +1,7 @@
 using GestionSaaS.Entidades;
 using GestionSaaS.Entidades.Comun;
 using GestionSaaS.Entidades.Datos;
+using GestionSaaS.Negocio.CuentaCorriente;
 using GestionSaaS.Negocio.Dtos;
 using GestionSaaS.Negocio.Excepciones;
 using Microsoft.EntityFrameworkCore;
@@ -11,12 +12,21 @@ namespace GestionSaaS.Negocio.Servicios;
 /// Compras de reposición de mercadería. Afectan inventario: suman stock y actualizan el costo.
 /// Los pagos operativos (luz, alquiler…) van por <see cref="GastoServicio"/>.
 /// </summary>
-public class CompraServicio(AppDbContext db, IClienteActual clienteActual)
+public class CompraServicio(AppDbContext db, IClienteActual clienteActual, ComprobanteProveedorServicio comprobantes)
     : ServicioBase(db, clienteActual)
 {
+    /// <summary>true si los costos de compra se cargan con IVA incluido (comercio no Responsable Inscripto).</summary>
+    public async Task<bool> CostoIncluyeIvaAsync(CancellationToken ct = default)
+    {
+        await ValidarClienteAsync(ct);
+        var condicion = await Db.Clientes.Where(c => c.Id == ClienteId).Select(c => c.CondicionIva).FirstAsync(ct);
+        return ReglaIvaCompra.CostoIncluyeIva(condicion);
+    }
+
     /// <summary>
     /// Registra la compra, suma el stock y deja como costo de cada producto
-    /// el de esta compra. Todo en una sola transacción.
+    /// el de esta compra. Si viene la factura, la registra también (genera la deuda en cuenta corriente).
+    /// Todo en una sola transacción.
     /// </summary>
     public async Task<CompraDto> RegistrarAsync(CompraCrearDto dto, CancellationToken ct = default)
     {
@@ -45,6 +55,8 @@ public class CompraServicio(AppDbContext db, IClienteActual clienteActual)
         await CargarItemsAsync(compra, dto.Items ?? [], ct);
 
         Db.Compras.Add(compra);
+        if (dto.Factura is not null)
+            await comprobantes.ArmarFacturaDeCompraAsync(compra, proveedor, dto.Factura, ct);
 
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         try
@@ -55,6 +67,10 @@ public class CompraServicio(AppDbContext db, IClienteActual clienteActual)
         catch (DbUpdateConcurrencyException)
         {
             throw new NegocioException("El stock fue modificado por otra operación al mismo tiempo. Reintente.");
+        }
+        catch (DbUpdateException ex) when (ErroresBaseDatos.EsDuplicado(ex))
+        {
+            throw new NegocioException("Esa factura del proveedor se registró al mismo tiempo en otra operación.");
         }
 
         return await ObtenerAsync(compra.Id, ct);
@@ -70,11 +86,14 @@ public class CompraServicio(AppDbContext db, IClienteActual clienteActual)
         return ADto(compra);
     }
 
-    public async Task<List<CompraDto>> ListarAsync(DateTime? desde, DateTime? hasta, int? proveedorId, CancellationToken ct = default)
+    /// <param name="sinFacturar">Solo compras que todavía no tienen factura del proveedor.</param>
+    public async Task<List<CompraDto>> ListarAsync(DateTime? desde, DateTime? hasta, int? proveedorId, CancellationToken ct = default,
+                                                   bool sinFacturar = false)
     {
         await ValidarClienteAsync(ct);
 
         var query = Consulta();
+        if (sinFacturar) query = query.Where(c => c.Factura == null);
         if (desde.HasValue) query = query.Where(c => c.Fecha >= desde.Value);
         if (hasta.HasValue) query = query.Where(c => c.Fecha < hasta.Value.Date.AddDays(1));
         if (proveedorId.HasValue) query = query.Where(c => c.ProveedorId == proveedorId.Value);
@@ -127,9 +146,11 @@ public class CompraServicio(AppDbContext db, IClienteActual clienteActual)
     private IQueryable<Compra> Consulta() =>
         Db.Compras.AsNoTracking()
             .Include(c => c.Proveedor)
+            .Include(c => c.Factura)
             .Include(c => c.Detalles).ThenInclude(d => d.Producto);
 
     private static CompraDto ADto(Compra c) =>
         new(c.Id, c.Fecha, c.ProveedorId, c.Proveedor.Nombre, c.NumeroComprobante, c.Observaciones, c.MontoTotal,
-            c.Detalles.Select(d => new CompraItemDto(d.ProductoId, d.Producto.Nombre, d.Cantidad, d.CostoUnitario, d.Subtotal)).ToList());
+            c.Detalles.Select(d => new CompraItemDto(d.ProductoId, d.Producto.Nombre, d.Cantidad, d.CostoUnitario, d.Subtotal)).ToList(),
+            c.Factura?.Id, c.Factura?.NumeroCompleto);
 }

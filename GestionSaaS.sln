@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GestionSaaS.Api", "GestionS
 EndProject
 Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "GestionSaaS.View", "GestionSaaS.View\GestionSaaS.View.esproj", "{7A3C5E21-9B4D-4F6A-8C2E-1D5B3F9A0E47}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GestionSaaS.Tests", "GestionSaaS.Tests\GestionSaaS.Tests.csproj", "{F526C671-1BD0-4065-9F15-3EA572E3929A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -75,6 +77,18 @@ Global
 		{7A3C5E21-9B4D-4F6A-8C2E-1D5B3F9A0E47}.Release|x86.ActiveCfg = Release|Any CPU
 		{7A3C5E21-9B4D-4F6A-8C2E-1D5B3F9A0E47}.Release|x86.Build.0 = Release|Any CPU
 		{7A3C5E21-9B4D-4F6A-8C2E-1D5B3F9A0E47}.Release|x86.Deploy.0 = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|x64.Build.0 = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Debug|x86.Build.0 = Debug|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|x64.ActiveCfg = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|x64.Build.0 = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|x86.ActiveCfg = Release|Any CPU
+		{F526C671-1BD0-4065-9F15-3EA572E3929A}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

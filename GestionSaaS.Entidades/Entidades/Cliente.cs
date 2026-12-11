@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using GestionSaaS.Entidades.Enums;
 
 namespace GestionSaaS.Entidades;
 
@@ -15,6 +16,20 @@ public class Cliente
     public DateTime FechaAlta { get; set; } = DateTime.UtcNow;
 
     public bool Activo { get; set; } = true;
+
+    // ---------- Datos fiscales: el comercio como agente de retención ----------
+
+    [MaxLength(20)]
+    public string? Cuit { get; set; }
+
+    [MaxLength(200)]
+    public string? RazonSocial { get; set; }
+
+    /// <summary>
+    /// Responsable Inscripto: el costo de la mercadería es neto (el IVA es crédito fiscal).
+    /// Monotributo y otros: el costo es el total con IVA.
+    /// </summary>
+    public CondicionIva CondicionIva { get; set; } = CondicionIva.Monotributo;
 
     public ICollection<Usuario> Usuarios { get; set; } = new List<Usuario>();
     public ICollection<Producto> Productos { get; set; } = new List<Producto>();

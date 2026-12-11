@@ -4,7 +4,7 @@ using GestionSaaS.Entidades.Comun;
 
 namespace GestionSaaS.Entidades;
 
-public class Producto : IEntidadCliente
+public class Producto : IEntidadCliente, IVersionado
 {
     public int Id { get; set; }
 

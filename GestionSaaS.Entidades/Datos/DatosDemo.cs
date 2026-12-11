@@ -7,7 +7,7 @@ namespace GestionSaaS.Entidades.Datos;
 /// <summary>
 /// Datos de prueba para arrancar el sistema con una base vacía:
 /// administrador + "Comercio Demo" con proveedores, productos y 30 días de historia
-/// (compras, ventas y gastos) para que todas las pantallas y estadísticas tengan datos.
+/// (compras, ventas, gastos y cuenta corriente de proveedores) para que todas las pantallas y estadísticas tengan datos.
 /// </summary>
 public static class DatosDemo
 {
@@ -15,7 +15,7 @@ public static class DatosDemo
     /// Subir este número cuando cambien los datos demo: en SQLite la base se respalda
     /// y se vuelve a crear al iniciar la Api (igual que cuando cambian las entidades).
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <param name="hashear">Función que hashea contraseñas (la provee la capa de Negocio).</param>
     public static async Task CargarAsync(AppDbContext db, Func<string, string> hashear)
@@ -45,8 +45,14 @@ public static class DatosDemo
             Id = id,
             NombreComercio = "Comercio Demo",
             Email = Constantes.ClienteDemoEmail,
-            FechaAlta = ahora.AddDays(-90)
+            FechaAlta = ahora.AddDays(-90),
+            RazonSocial = "Comercio Demo de Juan Pérez",
+            Cuit = "20-30111222-3",
+            CondicionIva = CondicionIva.Monotributo
         });
+
+        var conceptos = ConceptosRetencionIniciales.Crear(id);
+        db.ConceptosRetencion.AddRange(conceptos);
 
         db.Usuarios.Add(new Usuario
         {
@@ -58,7 +64,7 @@ public static class DatosDemo
             FechaAlta = ahora.AddDays(-90)
         });
 
-        HistorialDemo.Generar(db, id, ahora);
+        HistorialDemo.Generar(db, id, ahora, conceptos);
 
         await db.SaveChangesAsync();
     }

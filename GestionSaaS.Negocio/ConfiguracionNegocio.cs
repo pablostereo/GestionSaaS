@@ -1,5 +1,6 @@
 using GestionSaaS.Entidades.Comun;
 using GestionSaaS.Entidades.Datos;
+using GestionSaaS.Negocio.CuentaCorriente;
 using GestionSaaS.Negocio.Servicios;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,6 +22,11 @@ public static class ConfiguracionNegocio
         services.AddScoped<CompraServicio>();
         services.AddScoped<GastoServicio>();
         services.AddScoped<EstadisticaServicio>();
+
+        // Cuenta corriente de proveedores
+        services.AddScoped<ComprobanteProveedorServicio>();
+        services.AddScoped<CuentaCorrienteProveedorServicio>();
+        services.AddScoped<OrdenPagoServicio>();
 
         return services;
     }

@@ -1,4 +1,5 @@
 using GestionSaaS.Entidades.Comun;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore;
 
 namespace GestionSaaS.Entidades.Datos;
@@ -26,6 +27,19 @@ public class AppDbContext : DbContext
     public DbSet<DetalleCompra> DetallesCompra => Set<DetalleCompra>();
     public DbSet<Gasto> Gastos => Set<Gasto>();
 
+    // Cuenta corriente de proveedores, órdenes de pago y retenciones
+    public DbSet<ComprobanteProveedor> ComprobantesProveedor => Set<ComprobanteProveedor>();
+    public DbSet<ComprobanteProveedorIva> ComprobantesProveedorIva => Set<ComprobanteProveedorIva>();
+    public DbSet<ComprobanteProveedorTributo> ComprobantesProveedorTributo => Set<ComprobanteProveedorTributo>();
+    public DbSet<OrdenPago> OrdenesPago => Set<OrdenPago>();
+    public DbSet<OrdenPagoMedio> OrdenesPagoMedios => Set<OrdenPagoMedio>();
+    public DbSet<OrdenPagoRetencion> OrdenesPagoRetenciones => Set<OrdenPagoRetencion>();
+    public DbSet<ImputacionProveedor> ImputacionesProveedor => Set<ImputacionProveedor>();
+    public DbSet<ConceptoRetencion> ConceptosRetencion => Set<ConceptoRetencion>();
+    public DbSet<EscalaRetencion> EscalasRetencion => Set<EscalaRetencion>();
+    public DbSet<ExclusionRetencion> ExclusionesRetencion => Set<ExclusionRetencion>();
+    public DbSet<AcumuladoRetencionMensual> AcumuladosRetencion => Set<AcumuladoRetencionMensual>();
+
     // Todas las fechas se guardan en UTC y se leen marcadas como UTC
     // (SQLite y SQL Server no guardan el "Kind" del DateTime)
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -46,6 +60,7 @@ public class AppDbContext : DbContext
         {
             e.ToTable("Clientes");
             e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.CondicionIva).HasConversion<string>().HasMaxLength(30);
         });
 
         // ---------- Usuario ----------
@@ -78,10 +93,6 @@ public class AppDbContext : DbContext
             // SKU único por cliente (no global)
             e.HasIndex(x => new { x.ClienteId, x.CodigoSku }).IsUnique();
             e.HasIndex(x => new { x.ClienteId, x.Nombre });
-
-            // SQL Server genera el RowVersion solo; en SQLite/Memoria lo genera SaveChangesAsync
-            if (!Database.IsSqlServer())
-                e.Property(x => x.RowVersion).ValueGeneratedNever();
 
             e.HasQueryFilter(x => x.ClienteId == ClienteId);
         });
@@ -138,6 +149,13 @@ public class AppDbContext : DbContext
 
             // Nombre único por cliente
             e.HasIndex(x => new { x.ClienteId, x.Nombre }).IsUnique();
+
+            e.Property(x => x.CondicionIva).HasConversion<string>().HasMaxLength(30);
+
+            e.HasOne(x => x.ConceptoGanancias)
+             .WithMany()
+             .HasForeignKey(x => x.ConceptoGananciasId)
+             .OnDelete(DeleteBehavior.Restrict);
 
             e.HasQueryFilter(x => x.ClienteId == ClienteId);
         });
@@ -205,6 +223,207 @@ public class AppDbContext : DbContext
 
             e.HasQueryFilter(x => x.ClienteId == ClienteId);
         });
+
+        ConfigurarCuentaCorrienteProveedores(modelBuilder);
+
+        // RowVersion: SQL Server lo genera solo; en SQLite/Memoria lo genera SaveChangesAsync
+        if (!Database.IsSqlServer())
+        {
+            foreach (var tipo in modelBuilder.Model.GetEntityTypes().Where(t => typeof(IVersionado).IsAssignableFrom(t.ClrType)))
+                modelBuilder.Entity(tipo.ClrType).Property(nameof(IVersionado.RowVersion)).ValueGeneratedNever();
+        }
+    }
+
+    /// <summary>
+    /// Cuenta corriente de proveedores. Reglas de modelo:
+    /// - Las cabeceras pertenecen a un cliente (FK a Clientes + filtro global); las líneas heredan el filtro.
+    /// - Enums como texto. Referencias: Restrict. Líneas de detalle: Cascade.
+    /// - Nada se borra en cascada desde un comprobante u orden con imputaciones: se anulan.
+    /// </summary>
+    private void ConfigurarCuentaCorrienteProveedores(ModelBuilder modelBuilder)
+    {
+        // ---------- ComprobanteProveedor ----------
+        modelBuilder.Entity<ComprobanteProveedor>(e =>
+        {
+            e.ToTable("ComprobantesProveedor");
+            PerteneceACliente(e);
+
+            e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Letra).HasConversion<string>().HasMaxLength(1);
+
+            e.HasOne(x => x.Proveedor)
+             .WithMany(p => p.Comprobantes)
+             .HasForeignKey(x => x.ProveedorId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // Una compra se factura una sola vez (los NULL no cuentan para el índice único)
+            e.HasOne(x => x.Compra)
+             .WithOne(c => c.Factura)
+             .HasForeignKey<ComprobanteProveedor>(x => x.CompraId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.ConceptoGanancias)
+             .WithMany()
+             .HasForeignKey(x => x.ConceptoGananciasId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            // No cargar dos veces el mismo comprobante del proveedor
+            e.HasIndex(x => new { x.ClienteId, x.ProveedorId, x.Tipo, x.Letra, x.PuntoVenta, x.Numero }).IsUnique();
+            e.HasIndex(x => new { x.ClienteId, x.ProveedorId, x.FechaEmision });
+            e.HasIndex(x => new { x.ClienteId, x.FechaContable });
+        });
+
+        modelBuilder.Entity<ComprobanteProveedorIva>(e =>
+        {
+            e.ToTable("ComprobantesProveedorIva");
+            e.Property(x => x.Alicuota).HasConversion<string>().HasMaxLength(30);
+            e.HasOne(x => x.Comprobante)
+             .WithMany(c => c.Alicuotas)
+             .HasForeignKey(x => x.ComprobanteProveedorId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.Comprobante.ClienteId == ClienteId);
+        });
+
+        modelBuilder.Entity<ComprobanteProveedorTributo>(e =>
+        {
+            e.ToTable("ComprobantesProveedorTributo");
+            e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(30);
+            e.HasOne(x => x.Comprobante)
+             .WithMany(c => c.Tributos)
+             .HasForeignKey(x => x.ComprobanteProveedorId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.Comprobante.ClienteId == ClienteId);
+        });
+
+        // ---------- OrdenPago ----------
+        modelBuilder.Entity<OrdenPago>(e =>
+        {
+            e.ToTable("OrdenesPago");
+            PerteneceACliente(e);
+
+            e.HasOne(x => x.Proveedor)
+             .WithMany(p => p.OrdenesPago)
+             .HasForeignKey(x => x.ProveedorId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.ClienteId, x.Numero }).IsUnique();
+            e.HasIndex(x => new { x.ClienteId, x.ProveedorId, x.Fecha });
+            e.HasIndex(x => new { x.ClienteId, x.Fecha });
+        });
+
+        modelBuilder.Entity<OrdenPagoMedio>(e =>
+        {
+            e.ToTable("OrdenesPagoMedios");
+            e.Property(x => x.Medio).HasConversion<string>().HasMaxLength(30);
+            e.HasOne(x => x.OrdenPago)
+             .WithMany(o => o.Medios)
+             .HasForeignKey(x => x.OrdenPagoId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.OrdenPago.ClienteId == ClienteId);
+        });
+
+        modelBuilder.Entity<OrdenPagoRetencion>(e =>
+        {
+            e.ToTable("OrdenesPagoRetenciones");
+            PerteneceACliente(e);
+
+            e.HasOne(x => x.OrdenPago)
+             .WithMany(o => o.Retenciones)
+             .HasForeignKey(x => x.OrdenPagoId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(x => x.Concepto)
+             .WithMany()
+             .HasForeignKey(x => x.ConceptoRetencionId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.ClienteId, x.NumeroCertificado }).IsUnique();
+        });
+
+        // ---------- ImputacionProveedor ----------
+        modelBuilder.Entity<ImputacionProveedor>(e =>
+        {
+            e.ToTable("ImputacionesProveedor", t => t.HasCheckConstraint(
+                "CK_ImputacionesProveedor_UnCredito",
+                "(OrdenPagoId IS NOT NULL AND ComprobanteCreditoId IS NULL) OR (OrdenPagoId IS NULL AND ComprobanteCreditoId IS NOT NULL)"));
+            PerteneceACliente(e);
+
+            e.HasOne(x => x.ComprobanteDebito)
+             .WithMany(c => c.ImputacionesRecibidas)
+             .HasForeignKey(x => x.ComprobanteDebitoId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.ComprobanteCredito)
+             .WithMany(c => c.ImputacionesAplicadas)
+             .HasForeignKey(x => x.ComprobanteCreditoId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.OrdenPago)
+             .WithMany(o => o.Imputaciones)
+             .HasForeignKey(x => x.OrdenPagoId)
+             .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.ComprobanteDebitoId);
+            e.HasIndex(x => x.ComprobanteCreditoId);
+            e.HasIndex(x => x.OrdenPagoId);
+        });
+
+        // ---------- Retenciones: configuración ----------
+        modelBuilder.Entity<ConceptoRetencion>(e =>
+        {
+            e.ToTable("ConceptosRetencion");
+            PerteneceACliente(e);
+            e.Property(x => x.Impuesto).HasConversion<string>().HasMaxLength(30);
+            e.HasIndex(x => new { x.ClienteId, x.Impuesto, x.Codigo, x.Jurisdiccion }).IsUnique();
+        });
+
+        modelBuilder.Entity<EscalaRetencion>(e =>
+        {
+            e.ToTable("EscalasRetencion");
+            e.HasOne(x => x.Concepto)
+             .WithMany(c => c.Escala)
+             .HasForeignKey(x => x.ConceptoRetencionId)
+             .OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.Concepto.ClienteId == ClienteId);
+        });
+
+        modelBuilder.Entity<ExclusionRetencion>(e =>
+        {
+            e.ToTable("ExclusionesRetencion");
+            PerteneceACliente(e);
+            e.Property(x => x.Impuesto).HasConversion<string>().HasMaxLength(30);
+            e.HasOne(x => x.Proveedor)
+             .WithMany(p => p.Exclusiones)
+             .HasForeignKey(x => x.ProveedorId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ClienteId, x.ProveedorId, x.Impuesto, x.VigenciaDesde });
+        });
+
+        modelBuilder.Entity<AcumuladoRetencionMensual>(e =>
+        {
+            e.ToTable("AcumuladosRetencion");
+            PerteneceACliente(e);
+            e.HasOne(x => x.Proveedor)
+             .WithMany()
+             .HasForeignKey(x => x.ProveedorId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Concepto)
+             .WithMany()
+             .HasForeignKey(x => x.ConceptoRetencionId)
+             .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => new { x.ClienteId, x.ProveedorId, x.ConceptoRetencionId, x.Periodo }).IsUnique();
+        });
+    }
+
+    /// <summary>FK a Clientes (sin navegación) + filtro global por cliente.</summary>
+    private void PerteneceACliente<T>(EntityTypeBuilder<T> e) where T : class, IEntidadCliente
+    {
+        e.HasOne<Cliente>()
+         .WithMany()
+         .HasForeignKey(x => x.ClienteId)
+         .OnDelete(DeleteBehavior.Restrict);
+
+        e.HasQueryFilter(x => x.ClienteId == ClienteId);
     }
 
     // Completa el ClienteId en los registros nuevos y bloquea cambios de cliente
@@ -219,10 +438,10 @@ public class AppDbContext : DbContext
                 entry.Property(x => x.ClienteId).IsModified = false;
         }
 
-        // Control de concurrencia del stock fuera de SQL Server: nueva versión en cada cambio
+        // Concurrencia optimista fuera de SQL Server: nueva versión en cada cambio
         if (!Database.IsSqlServer())
         {
-            foreach (var entry in ChangeTracker.Entries<Producto>())
+            foreach (var entry in ChangeTracker.Entries<IVersionado>())
                 if (entry.State is EntityState.Added or EntityState.Modified)
                     entry.Entity.RowVersion = Guid.NewGuid().ToByteArray();
         }
