@@ -289,7 +289,7 @@ public class ComprobanteProveedorServicio(AppDbContext db, IClienteActual client
             .Select(x => new { x.FechaAnulacion })
             .FirstOrDefaultAsync(ct);
         if (existente is not null)
-            throw new NegocioException($"Ya está cargado el comprobante {c.NumeroCompleto} de {c.Proveedor.Nombre}"
+            throw new ConflictoException($"Ya está cargado el comprobante {c.NumeroCompleto} de {c.Proveedor.Nombre}"
                                        + (existente.FechaAnulacion is null ? "." : " (anulado)."));
     }
 }

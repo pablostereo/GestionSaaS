@@ -8,3 +8,9 @@ public class NoEncontradoException(string mensaje) : Exception(mensaje);
 
 /// <summary>Credenciales inválidas o usuario bloqueado (la Api la devuelve como 401).</summary>
 public class NoAutorizadoException(string mensaje) : Exception(mensaje);
+
+/// <summary>
+/// Duplicado o conflicto de concurrencia (otro usuario modificó el registro / grabó el mismo número).
+/// La Api la devuelve como 409 para que la vista recargue los datos.
+/// </summary>
+public class ConflictoException(string mensaje) : NegocioException(mensaje);

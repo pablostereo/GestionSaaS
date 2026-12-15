@@ -66,11 +66,11 @@ public class CompraServicio(AppDbContext db, IClienteActual clienteActual, Compr
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new NegocioException("El stock fue modificado por otra operación al mismo tiempo. Reintente.");
+            throw new ConflictoException("El stock fue modificado por otra operación al mismo tiempo. Reintente.");
         }
         catch (DbUpdateException ex) when (ErroresBaseDatos.EsDuplicado(ex))
         {
-            throw new NegocioException("Esa factura del proveedor se registró al mismo tiempo en otra operación.");
+            throw new ConflictoException("Esa factura del proveedor se registró al mismo tiempo en otra operación.");
         }
 
         return await ObtenerAsync(compra.Id, ct);

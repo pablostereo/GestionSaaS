@@ -106,7 +106,7 @@ public class ProductoServicio(AppDbContext db, IClienteActual clienteActual, IAl
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new NegocioException("El stock fue modificado por otra operación. Reintente.");
+            throw new ConflictoException("El stock fue modificado por otra operación. Reintente.");
         }
 
         return ADto(producto);

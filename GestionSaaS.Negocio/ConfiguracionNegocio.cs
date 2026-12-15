@@ -27,6 +27,7 @@ public static class ConfiguracionNegocio
         services.AddScoped<ComprobanteProveedorServicio>();
         services.AddScoped<CuentaCorrienteProveedorServicio>();
         services.AddScoped<OrdenPagoServicio>();
+        services.AddScoped<ConceptoRetencionServicio>();
 
         return services;
     }

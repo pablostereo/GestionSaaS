@@ -100,7 +100,7 @@ public class ProveedorServicio(AppDbContext db, IClienteActual clienteActual)
 
         var nombre = dto.Nombre.Trim();
         if (await Db.Proveedores.AnyAsync(p => p.Nombre == nombre && (idActual == null || p.Id != idActual), ct))
-            throw new NegocioException($"Ya existe un proveedor llamado {nombre}.");
+            throw new ConflictoException($"Ya existe un proveedor llamado {nombre}.");
     }
 
     private static void Copiar(ProveedorGuardarDto dto, Proveedor p)

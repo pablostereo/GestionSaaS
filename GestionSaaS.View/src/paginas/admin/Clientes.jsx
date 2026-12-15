@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, fecha, fechaCorta, pesos } from '../../api.js'
+import { api, CONDICIONES_IVA, fecha, fechaCorta, pesos } from '../../api.js'
 import { useAvisos } from '../../componentes/Avisos.jsx'
 import { Campo, Cargando, Encabezado, Etiqueta, Vacio } from '../../componentes/Comunes.jsx'
 import Icono from '../../componentes/Icono.jsx'
@@ -112,7 +112,10 @@ function FormularioCliente({ cliente, onCerrar, onGuardado }) {
   const [form, setForm] = useState({
     nombreComercio: cliente.nombreComercio ?? '',
     email: cliente.email ?? '',
-    contrasena: esNuevo ? generarContrasena() : ''
+    contrasena: esNuevo ? generarContrasena() : '',
+    condicionIva: cliente.condicionIva ?? 'Monotributo',
+    cuit: cliente.cuit ?? '',
+    razonSocial: cliente.razonSocial ?? ''
   })
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -125,7 +128,10 @@ function FormularioCliente({ cliente, onCerrar, onGuardado }) {
         await api.crearCliente(form)
         onGuardado('Cliente creado', { titulo: 'Cliente creado', email: form.email.trim().toLowerCase(), contrasena: form.contrasena })
       } else {
-        await api.actualizarCliente(cliente.id, { nombreComercio: form.nombreComercio, email: form.email })
+        await api.actualizarCliente(cliente.id, {
+          nombreComercio: form.nombreComercio, email: form.email,
+          condicionIva: form.condicionIva, cuit: form.cuit, razonSocial: form.razonSocial
+        })
         onGuardado('Cliente actualizado')
       }
     } catch (err) { setError(err.message) } finally { setGuardando(false) }
@@ -148,6 +154,25 @@ function FormularioCliente({ cliente, onCerrar, onGuardado }) {
               <button type="button" className="btn btn-secundario" onClick={() => setForm({ ...form, contrasena: generarContrasena() })}>Generar</button>
             </div>
           </Campo>
+        )}
+        {esNuevo ? (
+          <p className="texto-suave">Los datos fiscales (condición de IVA, CUIT y razón social) se completan editando el cliente después de crearlo.</p>
+        ) : (
+          <>
+            <Campo etiqueta="Condición de IVA" ayuda="Define si los costos de compra se cargan sin IVA (Responsable inscripto) o con IVA incluido.">
+              <select value={form.condicionIva} onChange={(e) => setForm({ ...form, condicionIva: e.target.value })}>
+                {Object.entries(CONDICIONES_IVA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </Campo>
+            <div className="grilla-2">
+              <Campo etiqueta="CUIT" ayuda="Sale en los certificados de retención.">
+                <input value={form.cuit} onChange={(e) => setForm({ ...form, cuit: e.target.value })} maxLength={20} placeholder="Opcional" />
+              </Campo>
+              <Campo etiqueta="Razón social">
+                <input value={form.razonSocial} onChange={(e) => setForm({ ...form, razonSocial: e.target.value })} maxLength={200} placeholder="Opcional" />
+              </Campo>
+            </div>
+          </>
         )}
         <div className="modal-pie">
           <button type="button" className="btn btn-secundario" onClick={onCerrar}>Cancelar</button>

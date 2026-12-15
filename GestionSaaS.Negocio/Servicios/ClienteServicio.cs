@@ -115,7 +115,7 @@ public class ClienteServicio(AppDbContext db)
         var emailNormalizado = email.Trim().ToLowerInvariant();
 
         if (await db.Clientes.AnyAsync(c => c.Email == emailNormalizado && c.Id != idActual, ct))
-            throw new NegocioException("Ya existe un cliente con ese email.");
+            throw new ConflictoException("Ya existe un cliente con ese email.");
 
         if (await db.Usuarios.AnyAsync(u => u.Email == emailNormalizado && (idActual == null || u.ClienteId != idActual), ct))
             throw new NegocioException("Ese email ya está en uso por otro usuario.");

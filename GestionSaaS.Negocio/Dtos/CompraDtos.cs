@@ -29,3 +29,4 @@ public record CompraDto(
     List<CompraItemDto> Items,
     int? FacturaId,
     string? Factura);   // "A-0003-00012841"; null = compra sin facturar
+public record CostoIncluyeIvaDto(bool CostoIncluyeIva);

@@ -19,11 +19,11 @@ public class ComprobantesTests
             [new ComprobanteIvaDto(AlicuotaIva.Veintiuno, 1_000, null)], null, null, null);
 
         var primera = await e.Servicios().Comprobantes.CrearAsync(Dto());
-        var ex = await Assert.ThrowsAsync<NegocioException>(() => e.Servicios().Comprobantes.CrearAsync(Dto()));
+        var ex = await Assert.ThrowsAsync<ConflictoException>(() => e.Servicios().Comprobantes.CrearAsync(Dto()));
         Assert.Contains("Ya está cargado", ex.Message);
 
         await e.Servicios().Comprobantes.AnularAsync(primera.Id, new AnulacionDto("mal cargada", primera.RowVersion));
-        ex = await Assert.ThrowsAsync<NegocioException>(() => e.Servicios().Comprobantes.CrearAsync(Dto()));
+        ex = await Assert.ThrowsAsync<ConflictoException>(() => e.Servicios().Comprobantes.CrearAsync(Dto()));
         Assert.Contains("anulado", ex.Message);
 
         // Mismo número pero ND: es otro comprobante
@@ -61,7 +61,7 @@ public class ComprobantesTests
         // ...y A intenta pagarla con su versión vieja: falla por RowVersion
         var dto = new OrdenPagoCrearDto(prov, null, [new ImputacionCrearDto(factura.Id, 100_000)], null, 0,
             [new MedioPagoCrearDto(MedioPagoProveedor.Efectivo, 100_000, null, null, null, null, null)], null, null);
-        var ex = await Assert.ThrowsAsync<NegocioException>(() => a.Ordenes.EmitirAsync(dto));
+        var ex = await Assert.ThrowsAsync<ConflictoException>(() => a.Ordenes.EmitirAsync(dto));
         Assert.Contains("al mismo tiempo", ex.Message);
         Assert.Equal(0, (await e.Comprobante(factura.Id)).Saldo);
     }
@@ -78,7 +78,7 @@ public class ComprobantesTests
         var op = (await e.Servicios().Ordenes.ListarAsync(prov, null, null)).Single();
         await e.Servicios().Ordenes.AnularAsync(op.Id, new AnulacionDto("x", op.RowVersion));
 
-        var ex = await Assert.ThrowsAsync<NegocioException>(() =>
+        var ex = await Assert.ThrowsAsync<ConflictoException>(() =>
             e.Servicios().Comprobantes.AnularAsync(factura.Id, new AnulacionDto("error", versionVieja)));
         Assert.Contains("al mismo tiempo", ex.Message);
     }
@@ -194,7 +194,7 @@ public class ComprobantesTests
         var factura = new FacturaDeCompraDto(LetraComprobante.A, 1, 1, null, null, null, null, null);
         await e.Servicios().Compras.RegistrarAsync(new CompraCrearDto(prov, [new CompraItemCrearDto(e.ProductoId, 1, 100)], null, null, null, factura));
 
-        await Assert.ThrowsAsync<NegocioException>(() => e.Servicios().Compras.RegistrarAsync(
+        await Assert.ThrowsAsync<ConflictoException>(() => e.Servicios().Compras.RegistrarAsync(
             new CompraCrearDto(prov, [new CompraItemCrearDto(e.ProductoId, 5, 100)], null, null, null, factura)));
 
         using var db = e.Contexto();

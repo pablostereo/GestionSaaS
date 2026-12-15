@@ -73,7 +73,7 @@ public class VentaServicio(AppDbContext db, IClienteActual clienteActual)
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new NegocioException("El stock fue modificado por otra venta al mismo tiempo. Reintente.");
+            throw new ConflictoException("El stock fue modificado por otra venta al mismo tiempo. Reintente.");
         }
 
         return await ObtenerAsync(venta.Id, ct);

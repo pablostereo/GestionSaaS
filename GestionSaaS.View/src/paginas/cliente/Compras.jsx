@@ -1,26 +1,34 @@
 import { Fragment, useEffect, useState } from 'react'
 import { api, fecha, numero, pesos } from '../../api.js'
 import { useAvisos } from '../../componentes/Avisos.jsx'
-import { Campo, Cargando, Encabezado, Indicador, Vacio } from '../../componentes/Comunes.jsx'
+import { Campo, Cargando, Encabezado, Etiqueta, Indicador, Vacio } from '../../componentes/Comunes.jsx'
+import { aFacturaDto, CamposFacturaCompra, facturaVacia } from '../../componentes/Facturacion.jsx'
 import Icono from '../../componentes/Icono.jsx'
 import Modal from '../../componentes/Modal.jsx'
 
 // Compras = reposición de mercadería. Suman stock y actualizan el costo de cada producto.
 // Los pagos operativos (luz, alquiler…) van en la pantalla Gastos.
+// La factura del proveedor se puede cargar junto con la compra o después ("Cargar factura").
 export default function Compras({ irA }) {
   const avisar = useAvisos()
   const [compras, setCompras] = useState(null)
   const [proveedores, setProveedores] = useState([])
-  const [filtros, setFiltros] = useState({ desde: '', hasta: '', proveedorId: '' })
+  const [filtros, setFiltros] = useState({ desde: '', hasta: '', proveedorId: '', sinFacturar: false })
   const [nueva, setNueva] = useState(false)
   const [abierta, setAbierta] = useState(null)
+  const [facturando, setFacturando] = useState(null)      // compra a la que se le carga la factura
+  // true = el comercio no es Responsable Inscripto: los costos se cargan con IVA incluido
+  const [costoIncluyeIva, setCostoIncluyeIva] = useState(null)
 
   const cargar = () => api.compras(filtros).then(setCompras).catch((e) => avisar(e.message, 'error'))
   useEffect(() => { cargar() }, [filtros])
-  useEffect(() => { api.proveedores().then(setProveedores).catch(() => {}) }, [])
+  useEffect(() => {
+    api.proveedores().then(setProveedores).catch(() => {})
+    api.costoIncluyeIva().then((r) => setCostoIncluyeIva(r.costoIncluyeIva)).catch(() => {})
+  }, [])
 
-  const filtrar = (campo) => (e) => setFiltros({ ...filtros, [campo]: e.target.value })
-  const hayFiltros = filtros.desde || filtros.hasta || filtros.proveedorId
+  const filtrar = (campo) => (e) => setFiltros({ ...filtros, [campo]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
+  const hayFiltros = filtros.desde || filtros.hasta || filtros.proveedorId || filtros.sinFacturar
   const total = compras?.reduce((s, c) => s + c.montoTotal, 0) ?? 0
 
   return (
@@ -36,7 +44,10 @@ export default function Compras({ irA }) {
           <option value="">Todos los proveedores</option>
           {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>
-        {hayFiltros && <button className="btn btn-enlace" onClick={() => setFiltros({ desde: '', hasta: '', proveedorId: '' })}>Limpiar</button>}
+        <label className="check">
+          <input type="checkbox" checked={filtros.sinFacturar} onChange={filtrar('sinFacturar')} /> Sin facturar
+        </label>
+        {hayFiltros && <button className="btn btn-enlace" onClick={() => setFiltros({ desde: '', hasta: '', proveedorId: '', sinFacturar: false })}>Limpiar</button>}
       </div>
 
       {!compras ? <Cargando /> : (
@@ -49,7 +60,7 @@ export default function Compras({ irA }) {
           <div className="tarjeta sin-relleno">
             <div className="tabla-scroll">
               <table>
-                <thead><tr><th>#</th><th>Fecha</th><th>Proveedor</th><th>Comprobante</th><th className="num">Productos</th><th className="num">Total</th><th></th></tr></thead>
+                <thead><tr><th>#</th><th>Fecha</th><th>Proveedor</th><th>Remito</th><th>Factura</th><th className="num">Productos</th><th className="num">Total</th><th></th></tr></thead>
                 <tbody>
                   {compras.map((c) => (
                     <Fragment key={c.id}>
@@ -57,13 +68,21 @@ export default function Compras({ irA }) {
                         <td>{c.id}</td><td>{fecha(c.fecha)}</td>
                         <td className="celda-principal">{c.proveedor}</td>
                         <td>{c.numeroComprobante || <span className="texto-suave">—</span>}</td>
+                        <td>
+                          {c.factura ? c.factura : (
+                            <span className="acciones">
+                              <Etiqueta tono="naranja">Sin facturar</Etiqueta>
+                              <button className="btn btn-enlace" onClick={(e) => { e.stopPropagation(); setFacturando(c) }}>Cargar factura</button>
+                            </span>
+                          )}
+                        </td>
                         <td className="num">{c.items.length}</td>
                         <td className="num celda-principal">{pesos(c.montoTotal)}</td>
                         <td className="num texto-suave">{abierta === c.id ? '▲' : '▼'}</td>
                       </tr>
                       {abierta === c.id && (
                         <tr className="fila-detalle">
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             {c.observaciones && <p className="texto-suave">{c.observaciones}</p>}
                             <table>
                               <tbody>
@@ -81,7 +100,7 @@ export default function Compras({ irA }) {
                       )}
                     </Fragment>
                   ))}
-                  {compras.length === 0 && <Vacio columnas={7}>{hayFiltros ? 'No hay compras con esos filtros' : 'Todavía no hay compras'}</Vacio>}
+                  {compras.length === 0 && <Vacio columnas={8}>{hayFiltros ? 'No hay compras con esos filtros' : 'Todavía no hay compras'}</Vacio>}
                 </tbody>
               </table>
             </div>
@@ -91,15 +110,67 @@ export default function Compras({ irA }) {
 
       {nueva && (
         <FormularioCompra
+          costoIncluyeIva={costoIncluyeIva}
           onCerrar={() => setNueva(false)}
           onIrAProveedores={() => irA('proveedores')}
           onGuardado={(msg) => { avisar(msg); setNueva(false); cargar() }} />
+      )}
+
+      {facturando && (
+        <FacturarCompra compra={facturando} costoIncluyeIva={costoIncluyeIva} onCerrar={() => setFacturando(null)}
+                        onGuardado={(msg) => { avisar(msg); setFacturando(null); cargar() }} />
       )}
     </>
   )
 }
 
-function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
+/** Aviso de cómo cargar los costos según la condición de IVA del comercio (misma regla que la Api). */
+function AyudaCosto({ costoIncluyeIva }) {
+  if (costoIncluyeIva === null) return null
+  return (
+    <div className="alerta alerta-aviso">
+      {costoIncluyeIva
+        ? 'Cargá los costos finales, con IVA incluido: tu comercio no computa el IVA como crédito fiscal.'
+        : 'Sos Responsable Inscripto: cargá los costos sin IVA. Con factura A el IVA se suma en la factura (crédito fiscal); con B o C el costo es el total.'}
+    </div>
+  )
+}
+
+/** Carga la factura de una compra registrada sin factura. */
+function FacturarCompra({ compra, costoIncluyeIva, onCerrar, onGuardado }) {
+  const [factura, setFactura] = useState(facturaVacia())
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  const guardar = async (e) => {
+    e.preventDefault()
+    setError('')
+    setEnviando(true)
+    try {
+      const f = await api.facturarCompra(compra.id, aFacturaDto(factura))
+      onGuardado(`Factura ${f.numeroCompleto} cargada a la compra #${compra.id}: ${pesos(f.total)}`)
+    } catch (err) {
+      setError(err.message)
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <Modal titulo={`Factura de la compra #${compra.id} · ${compra.proveedor}`} onCerrar={onCerrar} ancho={680}>
+      <form onSubmit={guardar} className="formulario">
+        {error && <div className="alerta alerta-error">{error}</div>}
+        <p className="texto-suave">Compra del {fecha(compra.fecha)} por {pesos(compra.montoTotal)}. Los importes de la factura salen de la compra; el stock no cambia.</p>
+        <CamposFacturaCompra factura={factura} onChange={setFactura} montoCompra={compra.montoTotal} costoIncluyeIva={!!costoIncluyeIva} />
+        <div className="modal-pie">
+          <button type="button" className="btn btn-secundario" onClick={onCerrar}>Cancelar</button>
+          <button className="btn btn-primario" disabled={enviando}>Cargar factura</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function FormularioCompra({ costoIncluyeIva, onCerrar, onGuardado, onIrAProveedores }) {
   const [productos, setProductos] = useState([])
   const [proveedores, setProveedores] = useState(null)
   const [proveedorId, setProveedorId] = useState('')
@@ -107,7 +178,10 @@ function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
   const [observaciones, setObservaciones] = useState('')
   const [items, setItems] = useState([])               // [{ producto, cantidad, costoUnitario }]
   const [nuevo, setNuevo] = useState({ productoId: '', cantidad: '1', costoUnitario: '' })
+  const [conFactura, setConFactura] = useState(false)
+  const [factura, setFactura] = useState(facturaVacia())
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
   useEffect(() => {
     Promise.all([api.productos(), api.proveedores({ soloActivos: true })])
@@ -133,15 +207,21 @@ function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
   const guardar = async (e) => {
     e.preventDefault()
     setError('')
+    setEnviando(true)
     try {
       const compra = await api.registrarCompra({
         proveedorId: +proveedorId,
         numeroComprobante: comprobante,
         observaciones,
-        items: items.map((i) => ({ productoId: i.producto.id, cantidad: i.cantidad, costoUnitario: i.costoUnitario }))
+        items: items.map((i) => ({ productoId: i.producto.id, cantidad: i.cantidad, costoUnitario: i.costoUnitario })),
+        factura: conFactura ? aFacturaDto(factura) : null
       })
-      onGuardado(`Compra #${compra.id} a ${compra.proveedor} registrada: ${pesos(compra.montoTotal)} — stock actualizado`)
-    } catch (err) { setError(err.message) }
+      onGuardado(`Compra #${compra.id} a ${compra.proveedor} registrada: ${pesos(compra.montoTotal)} — stock actualizado`
+                 + (compra.factura ? ` — factura ${compra.factura}` : ''))
+    } catch (err) {
+      setError(err.message)
+      setEnviando(false)
+    }
   }
 
   if (proveedores && proveedores.length === 0) {
@@ -168,10 +248,12 @@ function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
               {(proveedores ?? []).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
             </select>
           </Campo>
-          <Campo etiqueta="Nº de factura / remito">
+          <Campo etiqueta="Nº de remito">
             <input value={comprobante} onChange={(e) => setComprobante(e.target.value)} maxLength={50} placeholder="Opcional" />
           </Campo>
         </div>
+
+        <AyudaCosto costoIncluyeIva={costoIncluyeIva} />
 
         <div className="fila-agregar">
           <select value={nuevo.productoId} onChange={(e) => elegirProducto(e.target.value)}>
@@ -180,7 +262,7 @@ function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
           </select>
           <input type="number" step="any" min="0" placeholder="Cant." title="Cantidad" value={nuevo.cantidad}
                  onChange={(e) => setNuevo({ ...nuevo, cantidad: e.target.value })} />
-          <input type="number" step="0.01" min="0" placeholder="Costo unit." title="Costo unitario" value={nuevo.costoUnitario}
+          <input type="number" step="0.01" min="0" placeholder={costoIncluyeIva === false ? 'Costo s/IVA' : 'Costo unit.'} title="Costo unitario" value={nuevo.costoUnitario}
                  onChange={(e) => setNuevo({ ...nuevo, costoUnitario: e.target.value })} />
           <button type="button" className="btn btn-secundario" onClick={agregar} disabled={!nuevo.productoId}>Agregar</button>
         </div>
@@ -202,12 +284,20 @@ function FormularioCompra({ onCerrar, onGuardado, onIrAProveedores }) {
         <Campo etiqueta="Observaciones">
           <input value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={500} placeholder="Opcional" />
         </Campo>
+        <label className="check">
+          <input type="checkbox" checked={conFactura} onChange={(e) => setConFactura(e.target.checked)} />
+          Cargar ahora la factura del proveedor
+        </label>
+        {conFactura && (
+          <CamposFacturaCompra factura={factura} onChange={setFactura} montoCompra={total} costoIncluyeIva={!!costoIncluyeIva} />
+        )}
+
         <p className="texto-suave">Al registrar, se suma el stock y el costo de cada producto pasa a ser el de esta compra.</p>
 
         <div className="modal-pie">
           <strong className="total-modal">Total {pesos(total)}</strong>
           <button type="button" className="btn btn-secundario" onClick={onCerrar}>Cancelar</button>
-          <button className="btn btn-primario" disabled={!items.length || !proveedorId}>Registrar compra</button>
+          <button className="btn btn-primario" disabled={!items.length || !proveedorId || enviando}>Registrar compra</button>
         </div>
       </form>
     </Modal>

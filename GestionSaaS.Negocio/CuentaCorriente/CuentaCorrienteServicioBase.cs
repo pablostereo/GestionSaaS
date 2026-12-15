@@ -173,11 +173,11 @@ public abstract class CuentaCorrienteServicioBase(AppDbContext db, IClienteActua
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new NegocioException("Otra operación modificó estos saldos al mismo tiempo. Actualice los datos y vuelva a intentar.");
+            throw new ConflictoException("Otra operación modificó estos saldos al mismo tiempo. Actualice los datos y vuelva a intentar.");
         }
         catch (DbUpdateException ex) when (ErroresBaseDatos.EsDuplicado(ex))
         {
-            throw new NegocioException("Otro registro con el mismo número se grabó al mismo tiempo. Vuelva a intentar.");
+            throw new ConflictoException("Otro registro con el mismo número se grabó al mismo tiempo. Vuelva a intentar.");
         }
     }
 }

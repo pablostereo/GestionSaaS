@@ -411,3 +411,47 @@ tbody tr:last-child > td { border-bottom: none; }
   .grafico-etiquetas.densa .etiqueta-larga { display: none; }
   .grafico-etiquetas.densa .etiqueta-corta { display: inline; }
 }
+
+/* ===================== Cuenta corriente de proveedores ===================== */
+.texto-verde { color: var(--verde); font-weight: 600; }
+.texto-derecha { text-align: right; }
+.fila-saldo td { background: var(--fondo); font-weight: 600; }
+.resumen-importes { display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; align-items: baseline; }
+.resumen-importes > span { color: var(--texto-suave); }
+.resumen-importes > strong { text-align: right; font-variant-numeric: tabular-nums; }
+.resumen-importes .resumen-total { font-size: 17px; color: var(--texto); }
+.resumen-importes .separador { grid-column: 1 / -1; border-top: 1px solid var(--borde); }
+.tabla-editable input, .tabla-editable select { width: 100%; min-width: 0; padding: 5px 7px; }
+.tabla-editable select { min-width: 130px; }
+.tabla-editable input[type="number"], .tabla-editable input[type="date"] { min-width: 105px; }
+.acciones-envolver { flex-wrap: wrap; }
+.tabla-editable input[type="number"] { text-align: right; }
+.paso { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-top: 1px solid var(--borde); }
+.paso:first-of-type { border-top: none; padding-top: 0; }
+.paso-titulo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.paso-titulo h4 { margin: 0; font-size: 14.5px; }
+.detalle-bloques { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 20px; padding: 6px 0; }
+.detalle-bloques h4 { margin: 0 0 6px; font-size: 13px; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .03em; }
+.detalle-bloques table { width: 100%; }
+
+/* Certificado de retención: se ve dentro del modal y al imprimir ocupa la hoja sola */
+.certificado { border: 1px solid var(--borde-fuerte); border-radius: 8px; padding: 22px 24px; position: relative; font-size: 13.5px; }
+.certificado h2 { font-size: 18px; margin: 0 0 2px; }
+.certificado h4 { margin: 16px 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-suave); }
+.certificado .datos { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; }
+.certificado .datos span { color: var(--texto-suave); }
+.certificado .firma { margin-top: 48px; display: flex; justify-content: flex-end; }
+.certificado .firma div { border-top: 1px solid var(--texto); padding-top: 4px; min-width: 220px; text-align: center; font-size: 12px; }
+.sello-anulado {
+  position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) rotate(-18deg);
+  font-size: 54px; font-weight: 800; letter-spacing: .1em; color: rgba(196, 50, 10, .22);
+  border: 5px solid rgba(196, 50, 10, .22); border-radius: 10px; padding: 4px 22px; pointer-events: none;
+}
+
+@media print {
+  body.imprimiendo * { visibility: hidden; }
+  body.imprimiendo .imprimible, body.imprimiendo .imprimible * { visibility: visible; }
+  body.imprimiendo .imprimible { position: absolute; left: 0; top: 0; width: 100%; border: none; }
+  body.imprimiendo .modal-fondo { position: static; background: none; }
+  body.imprimiendo .modal { box-shadow: none; max-height: none; overflow: visible; }
+}

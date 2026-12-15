@@ -15,6 +15,9 @@ import Ventas from './paginas/cliente/Ventas.jsx'
 import Compras from './paginas/cliente/Compras.jsx'
 import Gastos from './paginas/cliente/Gastos.jsx'
 import Proveedores from './paginas/cliente/Proveedores.jsx'
+import CuentaCorriente from './paginas/cliente/CuentaCorriente.jsx'
+import Comprobantes from './paginas/cliente/Comprobantes.jsx'
+import OrdenesPago from './paginas/cliente/OrdenesPago.jsx'
 
 const MENU_ADMIN = {
   panel: { titulo: 'Panel', icono: 'panel', Pagina: Panel },
@@ -29,18 +32,24 @@ const MENU_CLIENTE = {
   ventas: { titulo: 'Ventas', icono: 'ventas', Pagina: Ventas },
   compras: { titulo: 'Compras', icono: 'compras', Pagina: Compras },
   gastos: { titulo: 'Gastos', icono: 'gastos', Pagina: Gastos },
-  proveedores: { titulo: 'Proveedores', icono: 'proveedores', Pagina: Proveedores }
+  proveedores: { titulo: 'Proveedores', icono: 'proveedores', Pagina: Proveedores },
+  cuentaCorriente: { titulo: 'Cuenta corriente', icono: 'cuentaCorriente', Pagina: CuentaCorriente },
+  comprobantes: { titulo: 'Comprobantes', icono: 'comprobantes', Pagina: Comprobantes },
+  ordenesPago: { titulo: 'Órdenes de pago', icono: 'ordenesPago', Pagina: OrdenesPago }
 }
 
 export default function App() {
   const [sesion, setSesion] = useState(obtenerSesion())
   const [motivoSalida, setMotivoSalida] = useState('')
   const [pagina, setPagina] = useState(null)
+  // Datos para abrir una página ya filtrada, por ejemplo { proveedorId } al ir a pagarle a un proveedor
+  const [parametros, setParametros] = useState(null)
+  const irA = (clave, params = null) => { setPagina(clave); setParametros(params) }
 
   // Si la Api responde 401 (token vencido o cliente dado de baja), vuelve al login
   useEffect(() => alExpirarSesion((motivo) => { setSesion(null); setMotivoSalida(motivo) }), [])
 
-  const ingresar = (s) => { guardarSesion(s); setSesion(s); setMotivoSalida(''); setPagina(null) }
+  const ingresar = (s) => { guardarSesion(s); setSesion(s); setMotivoSalida(''); irA(null) }
   const salir = () => { cerrarSesion(); setSesion(null) }
 
   if (!sesion) {
@@ -53,8 +62,9 @@ export default function App() {
 
   return (
     <AvisosProvider>
-      <Layout usuario={sesion.usuario} menu={menu} pagina={actual} onNavegar={setPagina} onSalir={salir}>
-        <Pagina irA={setPagina} />
+      <Layout usuario={sesion.usuario} menu={menu} pagina={actual} onNavegar={irA} onSalir={salir}>
+        {/* key: al navegar con otros parámetros la página se vuelve a montar con ellos */}
+        <Pagina key={`${actual}:${JSON.stringify(parametros)}`} irA={irA} parametros={parametros ?? {}} />
       </Layout>
     </AvisosProvider>
   )

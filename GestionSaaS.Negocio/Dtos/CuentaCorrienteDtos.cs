@@ -234,3 +234,20 @@ public record CertificadoRetencionDto(
     decimal Alicuota,
     decimal PorcentajeExclusion,
     decimal Importe);
+
+// ===================== Conceptos de retención =====================
+
+/// <summary>CalculoAutomatico = Ganancias (la orden de pago la calcula sola); el resto se carga a mano.</summary>
+public record ConceptoRetencionDto(
+    int Id,
+    ImpuestoRetencion Impuesto,
+    string Codigo,
+    string Descripcion,
+    string Jurisdiccion,
+    decimal AlicuotaInscripto,
+    decimal AlicuotaNoInscripto,
+    decimal MinimoNoSujeto,
+    decimal MinimoRetencion,
+    bool UsaEscala,
+    bool CalculoAutomatico,
+    bool Activo);
